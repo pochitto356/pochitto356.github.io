@@ -134,6 +134,8 @@ body:not(.touch) #acts{display:none}
 .cats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .cats button{min-height:46px;border:1.5px solid #1d2433;background:rgba(255,255,255,.55);border-radius:8px;font-family:inherit;font-size:15px;line-height:1.25;padding:4px;color:#1d2433}
 .ok:hover{background:#1d243318}
+.back{margin-top:14px;width:100%;min-height:44px;background:transparent;border:0;color:#5a6478;font-family:inherit;font-size:15px;text-decoration:underline}
+.back:hover{color:#1d2433}
 .ok:disabled{opacity:.35;cursor:not-allowed}
 .stamp{position:absolute;right:22px;top:18px;width:74px;height:74px;border:4px solid var(--red);color:var(--red);border-radius:50%;display:grid;place-items:center;font-size:30px;font-weight:600;transform:rotate(-14deg);opacity:.9}
 .res p{margin:0 0 10px;font-size:17px}
@@ -152,6 +154,7 @@ body:not(.touch) #acts{display:none}
  <button class="ok" type="button" data-c="none" data-i18n="none">異常なし</button>
  <h3 data-i18n="or">または</h3>
  <button class="ok" type="button" data-c="memo" id="jAb">異常あり</button>
+ <button class="back" type="button" id="jBack" data-i18n="jBack">← 廊下に戻って、もう一度見る</button>
 </div></div>
 <div id="result" class="layer"><div class="paper res">
  <div class="stamp" id="stamp">済</div>
@@ -210,7 +213,7 @@ const EN={
  ctl:'PC: WASD / arrow keys to move, mouse to look (click the screen once first). <b>Left click to light &amp; note, right click to note a sound</b>. Press E at the desk (Esc frees the mouse)<br>Phone: drag in the lower left to move, drag anywhere else to look',
  credits:'<summary>Credits</summary>Floor, wall and metal textures and the school desk, chair and sign models: Poly Haven (CC0) / Some sound effects: generated with AudioLDM 2 (CC BY-NC-SA 4.0) / 3D: three.js / Fonts: Klee One, Zen Kaku Gothic New (SIL OFL) / Made by pochitto games with Claude. Signs and posters in the school are in Japanese, as in a real Japanese school.',
  note:'Play with sound on (headphones recommended). 26 anomalies. The first load takes a little while.',
- jMeta:'Area: 2F corridor　Recorded by: night watch',none:'All clear',or:'or',
+ jMeta:'Area: 2F corridor　Recorded by: night watch',jBack:'← Go back and look again',none:'All clear',or:'or',
  stFound:'Anomalies found',stLaps:'Patrols',stMiss:'Mistakes',stTime:'Clear time',zukanH:'Anomaly log',again:'Another night'};
 const JA={};
 function applyLang(){document.documentElement.lang=lang;
@@ -678,6 +681,8 @@ function startLap(){
 
 /* ---------- journal ---------- */
 function openJournal(){paused=true;$('#aim').textContent='';try{document.exitPointerLock&&document.exitPointerLock();}catch(e){}$('#jTitle').textContent=TR(`見回り日誌　午前${hour}時`,`Patrol log — ${hour===0?'midnight':hour+' a.m.'}`);$('#jMemo').textContent=TR('今回のメモ：','This patrol’s note: ')+(memo?catName(memo):TR('なし','none'));const ab=$('#jAb');ab.disabled=!memo;ab.textContent=memo?TR(`異常あり（${memo}）`,`Something’s wrong (${catName(memo)})`):TR('異常あり（メモがありません）','Something’s wrong (no note yet)');$('#journal').classList.add('on');$('#write').classList.remove('on');}
+function closeJournal(){$('#journal').classList.remove('on');paused=false;hint(TR('もう一度、廊下を確かめよう。時間は止まっていない。','Take another look. The clock is still running.'));}
+$('#jBack').onclick=closeJournal;
 $('#journal').addEventListener('click',e=>{const b=e.target.closest('button[data-c]');if(!b)return;submit(b.dataset.c);});
 function submit(c){
  $('#journal').classList.remove('on');
@@ -735,7 +740,7 @@ function closePause(){$('#pause').classList.remove('on');paused=false;}
 $('#pauseBtn').onclick=openPause;$('#resume').onclick=closePause;
 $('#toTitle').onclick=()=>{$('#pause').classList.remove('on');playing=false;$('#acts').hidden=true;$('#keys').hidden=true;$('#pauseBtn').hidden=true;$('#write').classList.remove('on');renderRec();$('#start').classList.add('on');};
 document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&playing&&!paused)openPause();});
-addEventListener('keydown',e=>{if((e.code==='Escape'||e.code==='KeyP')&&playing){if($('#pause').classList.contains('on'))closePause();else openPause();}});
+addEventListener('keydown',e=>{if(e.code==='Escape'&&$('#journal').classList.contains('on')){closeJournal();return;}if((e.code==='Escape'||e.code==='KeyP')&&playing&&!$('#journal').classList.contains('on')){if($('#pause').classList.contains('on'))closePause();else openPause();}});
 
 /* ---------- input ---------- */
 const keys={};
