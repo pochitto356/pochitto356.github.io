@@ -123,7 +123,7 @@ summary{cursor:pointer;color:var(--dim)}
   <div class="sub" data-t="宿直日誌 オンライン ｜ 2〜6人|NIGHT WATCH LOG ONLINE ｜ 2–6 PLAYERS">宿直日誌 オンライン ｜ 2〜6人</div>
   <p class="dim" style="margin:0 0 6px" data-t="夜の校舎を、みんなで見回る。ただし、ひとりは人間ではない。|You patrol the night school together. But one of you is not human.">夜の校舎を、みんなで見回る。ただし、ひとりは人間ではない。</p>
   <div class="field"><label for="name" data-t="なまえ|Your name">なまえ</label><input id="name" maxlength="10" autocomplete="off"></div>
-  <div class="row"><button class="btn main" id="mkRoom" disabled data-t="部屋をつくる|Create a room">部屋をつくる</button></div>
+  <div class="row"><button class="btn main" id="mkRoom" disabled data-t="部屋をつくる|Create a room">部屋をつくる</button><button class="btn" id="solo" disabled data-t="ひとりで遊ぶ（CPUと）|Play solo (with CPUs)">ひとりで遊ぶ（CPUと）</button></div>
   <div class="field" style="margin-top:16px"><label for="code" data-t="招待された人は、部屋コードを入力|Invited? Enter the room code">招待された人は、部屋コードを入力</label>
    <div class="row"><input id="code" maxlength="4" autocomplete="off" placeholder="ABCD"><button class="btn" id="joinRoom" disabled data-t="部屋に入る|Join">部屋に入る</button></div></div>
   <div id="err" role="status" aria-live="polite"></div>
@@ -137,13 +137,14 @@ summary{cursor:pointer;color:var(--dim)}
 <!-- lobby -->
 <div class="layer" id="lobby">
  <div class="card">
-  <div class="dim small" data-t="部屋コード|Room code">部屋コード</div>
+  <div id="codeBox"><div class="dim small" data-t="部屋コード|Room code">部屋コード</div>
   <div class="row" style="justify-content:space-between"><div id="roomCode">----</div><button class="btn" id="copyLink" data-t="招待リンクをコピー|Copy invite link">招待リンクをコピー</button></div>
-  <p class="small dim" style="margin:6px 0 0" data-t="コードかリンクを友達に送ってください。話しながら遊ぶなら、Discord や LINE の通話がおすすめです。|Send the code or link to your friends. Voice chat (Discord, etc.) makes it much more fun.">コードかリンクを友達に送ってください。</p>
+  <p class="small dim" style="margin:6px 0 0" data-t="コードかリンクを友達に送ってください。話しながら遊ぶなら、Discord や LINE の通話がおすすめです。|Send the code or link to your friends. Voice chat (Discord, etc.) makes it much more fun.">コードかリンクを友達に送ってください。</p></div>
+  <h2 id="soloHead" hidden style="font-family:'Klee One',serif;font-size:28px" data-t="ひとりで遊ぶ|Solo play">ひとりで遊ぶ</h2>
   <div class="plist" id="plist"></div>
   <div class="row" style="justify-content:space-between">
    <span class="small dim" id="lobbyNote"></span>
-   <div class="row"><button class="btn" id="leave" data-t="ぬける|Leave">ぬける</button><button class="btn main" id="startBtn" hidden data-t="はじめる|Start">はじめる</button></div>
+   <div class="row"><button class="btn" id="rmBot" hidden data-t="− CPU|− CPU">− CPU</button><button class="btn" id="addBot" hidden data-t="＋ CPU|+ CPU">＋ CPU</button><button class="btn" id="leave" data-t="ぬける|Leave">ぬける</button><button class="btn main" id="startBtn" hidden data-t="はじめる|Start">はじめる</button></div>
   </div>
  </div>
 </div>
@@ -233,10 +234,12 @@ function applyLang(){document.documentElement.lang=lang;
  `<p><b>宿直（みんな）</b>：廊下を見回り、さっきと<b>変わっている物</b>を見つけたら、懐中電灯で照らして<b>メモ</b>（左クリック・F・メモボタン）。当たれば元に戻せます。</p>
   <p><b>異変（ひとりだけ）</b>：宿直のふりをしながら、<b>誰にも見られていない物</b>を変えます（右クリック・R・変えるボタン）。誰かの懐中電灯の先にある物は変えられません。物を変えると、その場所で<b>軋む音</b>が鳴ります。</p>
   <p>1時間ごとに<b>報告会</b>。見つかった異変・見逃した異変・空振りメモを見ながら話し合い、<b>投票で1人を追い出します</b>。</p>
+  <p>友達がいなくても、<b>ひとりで遊ぶ</b>でCPUと対戦できます。部屋をつくった人は、ロビーでCPUを足すこともできます。</p>
   <p><b>宿直の勝ち</b>：異変を追い出す。 <b>異変の勝ち</b>：見逃された異変が${CFG.corruptWin}つたまる／夜明けまで紛れ込む／宿直が1人以下になる。</p>`,
  `<p><b>Watchers (everyone)</b>: patrol the corridor. When something <b>has changed</b>, point your flashlight at it and take a <b>note</b> (left click, F or the Note button). A correct note puts it back.</p>
   <p><b>The Anomaly (one player)</b>: pretend to be a watcher and change things <b>nobody is looking at</b> (right click, R or the Change button). Anything in someone's flashlight can't be changed. Each change makes a <b>creak</b> where it happened.</p>
   <p>Every hour there is a <b>meeting</b>. Look at what was found, what was missed and who took wrong notes, talk, and <b>vote one player out</b>.</p>
+  <p>No friends online? <b>Play solo</b> against CPU players. Room hosts can also add CPUs in the lobby.</p>
   <p><b>Watchers win</b> by voting out the Anomaly. <b>The Anomaly wins</b> when ${CFG.corruptWin} changes are missed, by surviving until dawn, or when one watcher or fewer is left.</p>`);
  if(!loaded)$('#loadMsg').textContent=TR('校舎を読み込み中…','Loading the school…');else $('#loadMsg').textContent='';
  hud();}
@@ -386,7 +389,7 @@ function matFor(name,lit){const k=name+(lit?1:0);if(mcache[k])return mcache[k];c
 let loaded=false;
 const PROP={};
 lman.onProgress=(u,a,b)=>{if(!loaded)$('#loadMsg').textContent=TR('校舎を読み込み中…','Loading the school…')+` ${a}/${b}`;};
-lman.onLoad=()=>{if(loaded)return;loaded=true;$('#loadMsg').textContent='';$('#mkRoom').disabled=false;$('#joinRoom').disabled=false;resetAll();if(QS.get('r')){$('#code').value=QS.get('r').toUpperCase();}};
+lman.onLoad=()=>{if(loaded)return;loaded=true;$('#loadMsg').textContent='';$('#mkRoom').disabled=false;$('#joinRoom').disabled=false;$('#solo').disabled=false;resetAll();if(QS.get('r')){$('#code').value=QS.get('r').toUpperCase();}};
 lman.onError=()=>{$('#loadMsg').textContent=TR('読み込みに失敗しました。再読み込みしてください','Loading failed. Please reload.');};
 new THREE.GLTFLoader(lman).load(A+'corridor.json',gl=>{
  let proto=null;
@@ -512,7 +515,7 @@ function sendTo(id,m){if(id==='H')clientRecv(m);else if(conns[id]&&conns[id].ope
 
 /* ---------- host logic ---------- */
 const HS={pos:{},changed:{},missN:{},foundBy:{},timer:0,lastSnap:0,nextId:1,cool:{},left:{}};
-const pubPlayers=()=>{const o={};for(const id in S.players){const p=S.players[id];o[id]={name:p.name,ci:p.ci,alive:p.alive,left:!!p.left};}return o;};
+const pubPlayers=()=>{const o={};for(const id in S.players){const p=S.players[id];o[id]={name:p.name,ci:p.ci,alive:p.alive,left:!!p.left,bot:!!p.bot};}return o;};
 function hostRecv(c,m,fromId){
  const id=fromId||(c&&c.userData&&c.userData.id);
  if(m.t==='hello'){
@@ -541,7 +544,7 @@ function hostDrop(c){const id=c&&c.userData&&c.userData.id;if(!id||!S.players[id
  bcast({t:'chat',sys:1,s:'leave',name});}
 function hostLobby(){S.phase='lobby';for(const id in S.players){if(S.players[id].left)delete S.players[id];else S.players[id].alive=true;}bcast({t:'lobby',players:pubPlayers(),again:1});}
 function hostStart(){const ids=Object.keys(S.players);if(ids.length<2)return;
- S.anom=ids[Math.random()*ids.length|0];S.corrupt=0;S.hour=0;HS.missN={};HS.startW=ids.length-1;
+ for(const k in BS)delete BS[k];S.anom=ids[Math.random()*ids.length|0];if(QS.get('anom'))S.anom=QS.get('anom')==='me'?'H':ids.find(k=>k!=='H');S.corrupt=0;S.hour=0;HS.missN={};HS.startW=ids.length-1;
  for(const id of ids){S.players[id].alive=true;sendTo(id,{t:'role',role:id===S.anom?'anom':'watch',n:ids.length});}
  bcast({t:'lobby',players:pubPlayers()});
  hostPhase('role',CFG.roleT);}
@@ -550,8 +553,9 @@ function hostPhase(ph,dur){S.phase=ph;HS.timer=dur;
  if(ph==='patrol'){HS.changed={};HS.foundBy={};HS.cool={};for(const id in S.players)HS.missN[id]=0;
   const alive=Object.keys(S.players).filter(k=>!S.players[k].left);m.spawn={};alive.forEach((id,i)=>{m.spawn[id]=[-1.05+2.1*(alive.length<2?.5:i/(alive.length-1)),-1.2-(i%2)*.6];});
   for(const id in S.players)HS.pos[id]={x:m.spawn[id]?m.spawn[id][0]:0,z:m.spawn[id]?m.spawn[id][1]:-1,yaw:0,pitch:0};
-  m.maxChange=CFG.maxChange+(alive.length>=5?1:0);}
- if(ph==='meet'){S.votes={};m.report=hostReport();}
+  m.maxChange=CFG.maxChange+(alive.length>=5?1:0);
+  for(const id in S.players)if(S.players[id].bot){const o=BS[id]||{sus:{}};Object.assign(o,{wx:-1+Math.random()*2,wz:-3-Math.random()*28,look:null,lookT:Math.random()*2,cd:Math.random(),memoQ:null,target:null,tT:0,wait:6+Math.random()*10,wrongT:15+Math.random()*25,pause:0});BS[id]=o;}}
+ if(ph==='meet'){S.votes={};m.report=hostReport();for(const id in BS){const b=BS[id];b.mt=dur;b.chatted=0;b.chatAt=dur*(.9-Math.random()*.22);b.voteAt=dur*(.72-Math.random()*.32);}}
  bcast(m);}
 function hostReport(){const found=[],missed=[];for(const id in HS.changed){const c=HS.changed[id];if(c.found)found.push({cat:OBJ[id].cat,by:c.by});else missed.push({cat:OBJ[id].cat});}
  const miss={};for(const id in HS.missN)if(HS.missN[id])miss[id]=HS.missN[id];
@@ -565,8 +569,8 @@ function nearestObj(pt,pred){let best=null,bd=1e9;for(const id of OIDS){const v=
 function hostMemo(id,p){if(!Array.isArray(p))return;const pt=V(+p[0],+p[1],+p[2]);
  const left=CFG.memos-(HS.missN[id]||0);if(left<=0){sendTo(id,{t:'memoR',ok:0,why:'none'});return;}
  const hit=nearestObj(pt,o=>HS.changed[o]&&!HS.changed[o].found);
- if(hit){HS.changed[hit].found=true;HS.changed[hit].by=id;revert(hit);bcast({t:'found',o:hit,by:id});}
- else{HS.missN[id]=(HS.missN[id]||0)+1;sendTo(id,{t:'memoR',ok:0,left:CFG.memos-HS.missN[id]});}}
+ if(hit){HS.changed[hit].found=true;HS.changed[hit].by=id;revert(hit);bcast({t:'found',o:hit,by:id});for(const b in BS)if(b!==id)BS[b].sus[id]=(BS[b].sus[id]||0)-.8;}
+ else{for(const b in BS)if(b!==id)BS[b].sus[id]=(BS[b].sus[id]||0)+.4;HS.missN[id]=(HS.missN[id]||0)+1;sendTo(id,{t:'memoR',ok:0,left:CFG.memos-HS.missN[id]});}}
 function hostChange(id,p){if(!Array.isArray(p))return;const pt=V(+p[0],+p[1],+p[2]);
  const n=Object.keys(HS.changed).length,max=CFG.maxChange+(Object.keys(S.players).filter(k=>!S.players[k].left).length>=5?1:0);
  if(n>=max){sendTo(id,{t:'chgR',ok:0,why:'limit'});return;}
@@ -578,7 +582,7 @@ function hostChange(id,p){if(!Array.isArray(p))return;const pt=V(+p[0],+p[1],+p[
  const v=Math.random()*OBJ[o].vars.length|0;
  for(const a of anchorsOf(o,v)){const w=watchersSee(a,id);if(w){sendTo(id,{t:'chgR',ok:0,why:'seen'});return;}}
  HS.changed[o]={v,found:false};HS.cool[id]=CFG.cool;
- bcast({t:'obj',o,v});sendTo(id,{t:'chgR',ok:1,left:max-n-1,cool:CFG.cool});}
+ bcast({t:'obj',o,v});botHear(o,v);sendTo(id,{t:'chgR',ok:1,left:max-n-1,cool:CFG.cool});}
 function hostTally(){const cnt={};for(const k in S.votes){const v=S.votes[k];cnt[v]=(cnt[v]||0)+1;}
  let top=null,tn=0,tie=false;for(const k in cnt){if(cnt[k]>tn){top=k;tn=cnt[k];tie=false;}else if(cnt[k]===tn)tie=true;}
  const out=(!tie&&top&&top!=='skip')?top:null;
@@ -594,6 +598,7 @@ function hostEnd(win,why){S.phase='end';bcast({t:'end',win,why,anom:S.anom,playe
 function hostTick(dt){
  for(const id in HS.cool)HS.cool[id]=Math.max(0,HS.cool[id]-dt);
  if(S.phase==='lobby'||S.phase==='end'||S.phase==='title')return;
+ botTick(dt);
  HS.timer-=dt;
  if(HS.timer<=0){
   if(S.phase==='role'){hostPhase('patrol',CFG.patrol);}
@@ -605,6 +610,64 @@ function hostTick(dt){
  HS.lastSnap+=dt;if(HS.lastSnap>=1/15){HS.lastSnap=0;const ps={};for(const id in HS.pos)if(S.players[id]&&!S.players[id].left){const p=HS.pos[id];ps[id]=[+p.x.toFixed(2),+p.z.toFixed(2),+p.yaw.toFixed(3),+p.pitch.toFixed(3)];}
   bcast({t:'snap',ps,tl:Math.max(0,HS.timer)});}
 }
+
+/* ---------- CPU players (they run on the host) ---------- */
+const BOTN={ja:['CPU さとう','CPU すずき','CPU たかはし','CPU たなか','CPU いとう'],en:['CPU Sam','CPU Kai','CPU Mia','CPU Leo','CPU Ren']};
+const BS={};
+const SUBTLE={clock:.45,sign:.6,hydrant:.6,exit:.6,lamp:.8,prints:.8,moon:.9,desk:.8};
+const pick=a=>a[Math.random()*a.length|0];
+function clampXZ(x,z){x=Math.max(-1.3,Math.min(1.3,x));z=Math.max(-34,Math.min(.1,z));if(z<-19.7&&z>-23.1)x=Math.min(x,z<-22.3?.7:.92);if(z<-21.3&&z>-23.1)x=Math.max(x,-.8);return [x,z];}
+function addBot(){const ids=Object.keys(S.players);if(ids.length>=CFG.maxPlayers||S.phase!=='lobby'||!S.host)return;const nid='B'+(HS.nextId++);
+ const used=new Set(Object.values(S.players).map(p=>p.ci));let ci=0;while(used.has(ci))ci++;
+ const usedN=new Set(Object.values(S.players).map(p=>p.name));const nm=BOTN[lang].find(n=>!usedN.has(n))||'CPU';
+ S.players[nid]={name:nm,ci,alive:true,bot:1};bcast({t:'lobby',players:pubPlayers()});}
+function rmBot(){if(S.phase!=='lobby'||!S.host)return;const b=Object.keys(S.players).filter(k=>S.players[k].bot).pop();if(!b)return;delete S.players[b];delete HS.pos[b];delete BS[b];bcast({t:'lobby',players:pubPlayers()});}
+function botHear(o,v){const an=anchorsOf(o,v),a=an[an.length-1];
+ for(const bid in BS){const B=S.players[bid];if(!B||!B.alive)continue;const bp=HS.pos[bid];if(!bp||Math.hypot(bp.x-a.x,bp.z-a.z)>18)continue;const st=BS[bid];
+  for(const pid in S.players){if(pid===bid)continue;const P=S.players[pid];if(!P.alive||P.left)continue;const q=HS.pos[pid];if(!q)continue;
+   const near=Math.hypot(q.x-a.x,q.z-a.z)<8.5,seen=seenBy(bid,V(q.x,1.2,q.z));
+   st.sus[pid]=(st.sus[pid]||0)+(near&&seen?1.4:!seen?.35:-.3);}}}
+function botWatch(id,b,p){
+ if(b.memoQ){b.memoQ.t-=.5;if(b.memoQ.t<=0){const o=b.memoQ.o;b.memoQ=null;const c=HS.changed[o];if(c&&!c.found){const an=anchorsOf(o,c.v),a=an[an.length-1];hostMemo(id,[a.x,a.y,a.z]);}}return;}
+ for(const o in HS.changed){const c=HS.changed[o];if(c.found)continue;const an=anchorsOf(o,c.v),a=an[an.length-1];
+  if(!seenBy(id,a))continue;const d=Math.hypot(a.x-p.x,a.z-p.z);
+  if(Math.random()<(d<9?.14:.05)*(SUBTLE[OBJ[o].cat]||1)){b.memoQ={o,t:.8+Math.random()*1.4};b.look=a;b.lookT=3;return;}}
+ b.wrongT-=.5;if(b.wrongT<=0){b.wrongT=25+Math.random()*30;if(Math.random()<.3&&(HS.missN[id]||0)<2){const k=pick(OIDS),a=OBJ[k].a;if(!HS.changed[k]&&Math.hypot(a.x-p.x,a.z-p.z)<10){b.look=a;b.lookT=2;hostMemo(id,[a.x,a.y,a.z]);}}}}
+function botAnom(id,b,p){
+ const n=Object.keys(HS.changed).length,max=CFG.maxChange+(Object.keys(S.players).filter(k=>!S.players[k].left).length>=5?1:0);
+ if(n>=max){b.target=null;return;}
+ b.tT-=.5;if(!b.target||HS.changed[b.target]||b.tT<=0){b.target=pick(OIDS.filter(k=>!HS.changed[k]));b.tT=14;}
+ if(b.wait>0){b.wait-=.5;return;}
+ const a=OBJ[b.target].a,far=a.x>2?Math.abs(p.z-a.z)>9:Math.hypot(p.x-a.x,p.z-a.z)>8;
+ if(far||(HS.cool[id]||0)>0||watchersSee(a,id))return;
+ b.look=a;b.lookT=1.5;hostChange(id,[a.x,a.y,a.z]);if(HS.changed[b.target])b.target=null;}
+function botVote(id){const st=BS[id],alive=Object.keys(S.players).filter(k=>k!==id&&S.players[k].alive&&!S.players[k].left);
+ if(id===S.anom){let best=null,bv=-1;for(const k of alive){let t=Math.random()*.8;for(const b in BS)if(b!==id)t+=BS[b].sus[k]||0;if(t>bv){bv=t;best=k;}}return bv>1.5?best:'skip';}
+ let best=null,bv=-1e9,sc=-1e9;for(const k of alive){const v=(st.sus[k]||0)+Math.random()*.6;if(v>bv){sc=bv;bv=v;best=k;}else if(v>sc)sc=v;}
+ return bv>=1.6&&bv-sc>.5?best:'skip';}
+function botLine(id){const st=BS[id],an=id===S.anom,alive=Object.keys(S.players).filter(k=>k!==id&&S.players[k].alive&&!S.players[k].left);
+ let top=null,tv=-1e9;for(const k of alive){let v=an?0:(st.sus[k]||0);if(an)for(const b in BS)if(b!==id)v+=BS[b].sus[k]||0;if(v>tv){tv=v;top=k;}}
+ const r=S.report||{},nm=top?S.players[top].name:'';
+ if(top&&tv>=1.6)return pick([TR(`音がしたとき、${nm}が近くにいた`,`${nm} was near when it creaked`),TR(`${nm}があやしいと思う`,`I think it's ${nm}`),TR(`${nm}、さっきどこにいた？`,`${nm}, where were you just now?`)]);
+ if(r.found&&r.found.some(f=>f.by===id))return TR('ひとつ見つけたのは自分だよ','I found one of them');
+ return pick([TR('まだわからない…','No idea yet…'),TR('今回はスキップかな','Maybe skip this time'),TR('音は聞こえたけど、誰がいたかは見えなかった',"I heard it, but couldn't see who was there")]);}
+function botTick(dt){
+ if(S.phase==='patrol'){
+  for(const id in BS){const P=S.players[id],b=BS[id],p=HS.pos[id];if(!P||!P.alive||!p)continue;const anom=id===S.anom;
+   if(anom&&b.target){const a=OBJ[b.target].a;b.wx=a.x>2?.6:Math.max(-1,Math.min(1,a.x*.3+.3));b.wz=Math.max(-33.5,Math.min(-1,a.z+(p.z>a.z?2.5:-2.5)));}
+   let dx=b.wx-p.x,dz=b.wz-p.z,d=Math.hypot(dx,dz);
+   if(d<.4){if(!anom||!b.target){b.wx=-1+Math.random()*2;b.wz=-1-Math.random()*32;}if(!(b.pause>0)&&Math.random()<.4)b.pause=1+Math.random()*2;}
+   const moving=!(b.pause>0)&&d>.05;
+   if(b.pause>0)b.pause-=dt;else if(d>.05){const st=Math.min(d,1.7*dt);[p.x,p.z]=clampXZ(p.x+dx/d*st,p.z+dz/d*st);}
+   b.lookT-=dt;if(b.lookT<=0){if(Math.random()<.55){const near=OIDS.filter(k=>Math.abs(OBJ[k].a.z-p.z)<12);b.look=near.length?OBJ[pick(near)].a:null;}else b.look=null;b.lookT=1.5+Math.random()*2.5;}
+   let ty=p.yaw,tp=0;
+   if(b.look){ty=Math.atan2(-(b.look.x-p.x),-(b.look.z-p.z));tp=Math.atan2(b.look.y-1.55,Math.hypot(b.look.x-p.x,b.look.z-p.z));}else if(moving)ty=Math.atan2(-dx,-dz);
+   let dy=ty-p.yaw;while(dy>Math.PI)dy-=2*Math.PI;while(dy<-Math.PI)dy+=2*Math.PI;p.yaw+=dy*Math.min(1,dt*3);p.pitch+=(tp-p.pitch)*Math.min(1,dt*3);
+   b.cd-=dt;if(b.cd<=0){b.cd=.5;if(anom)botAnom(id,b,p);else botWatch(id,b,p);}}}
+ if(S.phase==='meet'){for(const id in BS){const P=S.players[id],b=BS[id];if(!P||!P.alive||b.mt==null)continue;b.mt-=dt;
+  if(!b.chatted&&b.mt<b.chatAt){b.chatted=1;const s=botLine(id);if(s)bcast({t:'chat',from:id,s});}
+  if(S.votes[id]==null&&b.mt<b.voteAt)hostRecv(null,{t:'vote',v:botVote(id)},id);}}}
+function startSolo(){initAudio();err('');const name=myName();S.host=true;S.solo=true;S.code='SOLO';S.me='H';S.players={H:{name,ci:0,alive:true}};toLobby();for(let i=0;i<4;i++)addBot();}
 
 /* ---------- client side (everyone, incl. host) ---------- */
 let snapPos={};
@@ -654,11 +717,13 @@ function showLayer(id){['title','lobby','role','meet','end'].forEach(k=>$('#'+k)
 function hudOn(){$('#hud').classList.add('on');}
 function hudOff(){$('#hud').classList.remove('on');}
 function toLobby(){S.phase='lobby';showLayer('lobby');hudOff();resetAll();$('#roomCode').textContent=S.code;renderLobby();syncAvatars();applyGhost();
- try{history.replaceState(null,'',location.pathname+'?r='+S.code+(PSRV?'&ps='+PSRV:'')+(QS.get('fast')?'&fast='+QS.get('fast'):''));}catch(e){}}
+ if(!S.solo)try{history.replaceState(null,'',location.pathname+'?r='+S.code+(PSRV?'&ps='+PSRV:'')+(QS.get('fast')?'&fast='+QS.get('fast'):''));}catch(e){}}
 function renderLobby(){const ids=Object.keys(S.players);
- $('#plist').innerHTML=ids.map(id=>{const p=S.players[id];return `<div class="pl"><span class="dot" style="background:${COLORS[p.ci]}"></span><span class="nm">${esc(p.name)}</span>${id==='H'?`<span class="tag">${TR('ホスト','Host')}</span>`:''}${id===S.me?`<span class="tag">${TR('あなた','You')}</span>`:''}</div>`;}).join('');
+ $('#plist').innerHTML=ids.map(id=>{const p=S.players[id];return `<div class="pl"><span class="dot" style="background:${COLORS[p.ci]}"></span><span class="nm">${esc(p.name)}</span>${p.bot?'<span class="tag">CPU</span>':''}${id==='H'&&!S.solo?`<span class="tag">${TR('ホスト','Host')}</span>`:''}${id===S.me?`<span class="tag">${TR('あなた','You')}</span>`:''}</div>`;}).join('');
  $('#startBtn').hidden=!S.host;$('#startBtn').disabled=ids.length<2;
- $('#lobbyNote').textContent=S.host?(ids.length<2?TR('2人以上で始められます（3人以上がおすすめ）','Needs 2+ players (3+ recommended)'):TR(`${ids.length}人。準備ができたら始めてください。`,`${ids.length} players. Start when ready.`)):TR('ホストが始めるのを待っています…','Waiting for the host to start…');}
+ $('#addBot').hidden=!S.host||ids.length>=CFG.maxPlayers;$('#rmBot').hidden=!S.host||!ids.some(k=>S.players[k].bot);
+ $('#codeBox').hidden=!!S.solo;$('#soloHead').hidden=!S.solo;
+ $('#lobbyNote').textContent=S.solo?TR('CPUの人数を決めて始めてください（3〜5人がおすすめ）','Choose how many CPUs, then start (3–5 recommended)'):S.host?(ids.length<2?TR('2人以上で始められます（3人以上がおすすめ）','Needs 2+ players (3+ recommended)'):TR(`${ids.length}人。準備ができたら始めてください。`,`${ids.length} players. Start when ready.`)):TR('ホストが始めるのを待っています…','Waiting for the host to start…');}
 function showRole(){showLayer('role');hudOff();const an=S.role==='anom';$('#role').classList.toggle('anom',an);
  $('#roleName').textContent=an?TR('異変','The Anomaly'):TR('宿直','Watcher');
  $('#roleDesc').innerHTML=an?TR('宿直のふりをして、<b>誰にも見られていない物</b>を変えよう。<br>見逃された異変が'+CFG.corruptWin+'つたまるか、夜明けまで紛れ込めば勝ち。','Act like a watcher and change things <b>nobody is looking at</b>.<br>Win when '+CFG.corruptWin+' changes go unnoticed, or by surviving until dawn.')
@@ -676,6 +741,7 @@ function hud(){const ph=S.phase;
  if(document.documentElement.lang)$('#keys').textContent=TR('WASD 移動 ／ マウス 視点 ／ 左クリック・F メモ','WASD move / Mouse look / Left click or F: note')+(an?TR(' ／ 右クリック・R 変える',' / Right click or R: change'):'');}
 function feed(s,cls){if(!s)return;const d=document.createElement('div');d.className='fd '+(cls||'');d.textContent=s;$('#feed').prepend(d);setTimeout(()=>d.remove(),6200);while($('#feed').children.length>5)$('#feed').lastChild.remove();}
 function showMeet(){showLayer('meet');hudOff();
+ {const d=document.createElement('div');d.className='dim small';d.style.cssText='text-align:center;margin:4px 0';d.textContent=TR(`── 午前${S.hour}時の報告会 ──`,`── ${S.hour}:00 a.m. meeting ──`);if(!showMeet.h||showMeet.h!==S.hour+'/'+S.code+(S.round||'')){showMeet.h=S.hour+'/'+S.code+(S.round||'');$('#chatLog').append(d);}}
  $('#meetTitle').textContent=TR(`午前${S.hour}時の報告会`,`${S.hour}:00 a.m. meeting`);
  const r=S.report||{found:[],missed:[],miss:{}};
  const f=r.found.length?r.found.map(x=>`<div>✔ ${esc(catN(x.cat))} <span class="dim">— ${TR('見つけた人','found by')}: <b style="color:${pcol(x.by)}">${esc(pn(x.by))}</b></span></div>`).join(''):`<div class="dim">${TR('見つかった異変はない','No changes were found')}</div>`;
@@ -761,7 +827,7 @@ function aimUI(){const c=$('#cross');c.classList.remove('ok','seen');$('#aimTip'
  else{c.classList.add('ok');$('#aimTip').textContent=TR(`${catN(OBJ[best].cat)}：変えられる`,`${catN(OBJ[best].cat)}: can change`);}}
 
 /* ================= buttons ================= */
-$('#mkRoom').onclick=createRoom;$('#joinRoom').onclick=joinRoom;
+$('#mkRoom').onclick=createRoom;$('#solo').onclick=startSolo;$('#addBot').onclick=addBot;$('#rmBot').onclick=rmBot;$('#joinRoom').onclick=joinRoom;
 $('#code').addEventListener('keydown',e=>{if(e.key==='Enter')joinRoom();});
 $('#startBtn').onclick=()=>send({t:'start'});
 $('#again').onclick=()=>send({t:'again'});
@@ -815,7 +881,7 @@ applyLang();resetAll();
 // the host's clock runs on real time, even when its tab is slow or in the background
 let hLast=performance.now();setInterval(()=>{const n=performance.now(),d=Math.min(2,(n-hLast)/1000);hLast=n;if(S.host)hostTick(d);},50);
 requestAnimationFrame(frame);
-window.__dg={S,HS,OBJ,active,applyVar,resetAll,pos,makeAvatar,setYaw:(y,p)=>{yaw=y;pitch=p||0;},doMemo,doChange,send,avatars,cam};
+window.__dg={BS,S,HS,OBJ,active,applyVar,resetAll,pos,makeAvatar,setYaw:(y,p)=>{yaw=y;pitch=p||0;},doMemo,doChange,send,avatars,cam};
 }
 </script>
 </body>
