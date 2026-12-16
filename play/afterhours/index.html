@@ -117,6 +117,16 @@ input[type=range]{width:100%;padding:0;accent-color:#7fe3ff}
 @keyframes pop{0%{opacity:0;margin-top:0}10%{opacity:1}100%{opacity:0;margin-top:-60px}}
 #holdHint{position:fixed;left:50%;top:calc(50% + 26px);transform:translateX(-50%);font-size:13px;background:rgba(0,0,0,.5);padding:3px 10px;border-radius:999px;display:none}
 #keys{bottom:58px}
+#obj{position:fixed;top:50px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.55);border:1px solid var(--gold);border-radius:12px;padding:5px 14px;font-size:15px;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis}
+#obj b{color:var(--gold)}
+#arrow{position:fixed;left:50%;top:92px;transform:translateX(-50%);display:none;flex-direction:column;align-items:center;gap:2px;color:#a8f0b0;font-size:13px;text-shadow:0 1px 4px #000}
+#arrowI{width:0;height:0;border-left:13px solid transparent;border-right:13px solid transparent;border-bottom:24px solid #7ee08a;filter:drop-shadow(0 0 6px #7ee08a)}
+#brief{position:fixed;left:50%;top:46%;transform:translate(-50%,-50%);z-index:12;width:min(560px,calc(100vw - 24px));background:rgba(8,12,24,.94);border:1px solid var(--gold);border-radius:16px;padding:18px 22px;display:none}
+#brief.on{display:block}
+#brief h3{margin:0 0 8px;font-family:"Klee One",serif;font-size:24px;color:var(--gold)}
+#brief ol{margin:0;padding-left:1.3em;display:grid;gap:6px;font-size:16px}
+#brief p{margin:10px 0 0;font-size:13px}
+.touch #obj{top:auto;bottom:150px;font-size:13px}
 .micbtn.on{border-color:#ffd36a;color:#ffd36a}
 </style>
 </head>
@@ -182,6 +192,8 @@ input[type=range]{width:100%;padding:0;accent-color:#7fe3ff}
   <div class="pill" id="stamP"><span data-t="体力|Stamina">体力</span><span id="stam"><i></i></span></div>
   <div class="pill" id="micP"><span data-t="声|Voice">声</span><span id="mic"><i></i></span></div>
  </div>
+ <div id="obj"></div>
+ <div id="arrow"><div id="arrowI"></div><span id="arrowT"></span></div>
  <div id="cross"></div>
  <div id="holdHint"></div>
  <div id="banner" class="off"></div>
@@ -193,6 +205,7 @@ input[type=range]{width:100%;padding:0;accent-color:#7fe3ff}
  <div id="joy"><div id="knob"></div></div>
  <div id="tb"></div>
 </div>
+<div id="brief" role="dialog" aria-live="polite"><h3 id="briefT"></h3><ol id="briefB"></ol><p class="dim" id="briefN"></p><p class="dim small" data-t="クリックかキーで閉じる|Click or press a key to close">クリックかキーで閉じる</p></div>
 <div id="voices" hidden></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -533,6 +546,7 @@ const itName=t=>IT[t]?TR(IT[t].ja,IT[t].en):'?';
 const NIGHTS=[{q:300,sp:1},{q:450,sp:1.08},{q:650,sp:1.16}];
 const ZONE={x1:-11.6,z1:-.9,x2:-9.2,z2:1.9,cx:-10.4,cz:.5};// the return box in the entrance hall
 const inZone=(x,z)=>x>ZONE.x1&&x<ZONE.x2&&z>ZONE.z1&&z<ZONE.z2;
+const atExit=(x,z)=>x<-8.2&&z>-1.2&&z<2.2;// the end of the entrance hall around the box
 // return box
 {const bx=new THREE.Group();scene.add(bx);bx.position.set(ZONE.cx,0,ZONE.cz);
  const wood=std({color:0x6b4a2a,roughness:.8});const b=new THREE.Mesh(new THREE.BoxGeometry(1.1,.55,.8),wood);b.position.y=.28;bx.add(b);
@@ -555,6 +569,8 @@ function itemMesh(t){const g=new THREE.Group();const add=(geo,mat,x,y,z,rx,rz)=>
   else{add(new THREE.CylinderGeometry(.16,.13,1.1,10),std({color:0xe6b8a0}),0,0,0);add(new THREE.SphereGeometry(.13,12,10),std({color:0xe6b8a0}),0,.7,0);}}
  g.traverse(o=>{if(o.isMesh)o.castShadow=false;});return g;}
 
+const sparkTex=tex(64,64,(g)=>{const gr=g.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.25,'rgba(255,240,180,.6)');gr.addColorStop(1,'rgba(255,220,120,0)');g.fillStyle=gr;g.fillRect(0,0,64,64);});
+const beacon=new THREE.Mesh(new THREE.CylinderGeometry(.5,.9,3,24,1,true),basic({color:0x7ee08a,transparent:true,opacity:.12,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending}));beacon.position.set(ZONE.cx,1.5,ZONE.cz);scene.add(beacon);
 function applyNV(){hemi.intensity=BAKED?.07:.13;moonE.intensity=BAKED?.06:.16;moonW.intensity=BAKED?.08:.22;}
 /* ================= state ================= */
 const S={me:null,host:false,solo:false,code:'',phase:'title',players:{},tl:0,night:1,quota:300,bank:0,items:{},oyo:null};
@@ -661,7 +677,7 @@ function releaseAll(id,thr){for(const it of HS.items){const i=it.hold.indexOf(id
   sendTo(id,{t:'released'});}}
 function noiseAt(x,z,r,k){HS.nz.push({x,z,r,k,t:0});const o=HS.oyo;if(!o||o.mode==='wait')return;const d=Math.hypot(o.x-x,o.z-z);if(d>r)return;
  if(o.mode==='chase'&&o.tgt)return;o.hear={x,z,t:10};o.mode='hunt';o.path=findPath(o.x,o.z,x,z);o.pt=0;}
-function hostNightEnd(why){if(S.phase!=='play')return;S.phase='end';const ok=why==='time'&&S.bank>=S.quota&&livePlayers().length>0;HS.lastOk=ok;
+function hostNightEnd(why){if(S.phase!=='play')return;S.phase='end';const ok=(why==='time'||why==='escape')&&S.bank>=S.quota&&livePlayers().length>0;HS.lastOk=ok;
  bcast({t:'nightEnd',ok,why,night:S.night,bank:S.bank,quota:S.quota,got:HS.stats.got,broke:HS.stats.broke,caught:HS.caught,players:pubPlayers(),last:S.night>=NIGHTS.length});}
 function hostTick(dt){if(S.phase!=='play')return;
  HS.timer-=dt;if(HS.timer<=0){hostNightEnd('time');return;}
@@ -696,10 +712,12 @@ function hostTick(dt){if(S.phase!=='play')return;
    bcast({t:'fx',k:'bump',id:it.id,x:it.x,z:it.z,loss});}
   if(inZone(it.x,it.z)){HS.items.splice(i,1);S.bank+=it.val;HS.stats.got++;bcast({t:'fx',k:'bank',id:it.id,x:it.x,z:it.z,val:it.val,t2:it.t,bank:S.bank});for(const h of it.hold)sendTo(h,{t:'released'});}}
  for(const id in HS.pos)HS.pos[id].slow=slow[id]||1;
+ // escape: once the quota is met, everyone still standing gathers at the box
+ if(S.bank>=S.quota){const lp=livePlayers();const allIn=lp.length&&lp.every(id=>HS.pos[id]&&atExit(HS.pos[id].x,HS.pos[id].z));HS.exitT=allIn?(HS.exitT||0)+dt:0;if(HS.exitT>=3){hostNightEnd('escape');return;}}else HS.exitT=0;
  oyoTick(o,dt);
  HS.snapT+=dt;if(HS.snapT>=1/15){HS.snapT=0;const P={};for(const id of livePlayers()){const p=HS.pos[id];if(!p)continue;P[id]=[+p.x.toFixed(2),+p.z.toFixed(2),+p.yaw.toFixed(2),+p.pitch.toFixed(2),p.fl,p.spr,+(p.lv||0).toFixed(2),+(p.slow||1).toFixed(2)];}
   const I=HS.items.map(it=>[it.id,+it.x.toFixed(2),+it.y.toFixed(2),+it.z.toFixed(2),+it.yaw.toFixed(2),it.val,it.hold.length]);
-  bcast({t:'snap',P,O:[+o.x.toFixed(2),+o.z.toFixed(2),+o.yaw.toFixed(2),o.mode==='chase'?2:o.mode==='hunt'?1:0],I,tl:Math.max(0,HS.timer),bank:S.bank});}}
+  bcast({t:'snap',P,O:[+o.x.toFixed(2),+o.z.toFixed(2),+o.yaw.toFixed(2),o.mode==='chase'?2:o.mode==='hunt'?1:0],I,tl:Math.max(0,HS.timer),bank:S.bank,ex:+(HS.exitT||0).toFixed(1)});}}
 function stepTo(p,tx,tz,sp,dt){const dx=tx-p.x,dz=tz-p.z,d=Math.hypot(dx,dz);if(d<.02)return d;const s=Math.min(d,sp*dt);p.x+=dx/d*s;p.z+=dz/d*s;solve(p,.3,'oni');const ty=Math.atan2(-dx,-dz);p.yaw+=angD(ty,p.yaw)*Math.min(1,dt*6);return d;}
 function followPath(o,sp,dt){if(!o.path||o.pt>=o.path.length)return true;const w=o.path[o.pt];const d=stepTo(o,w.x,w.z,sp,dt);if(d<.35)o.pt++;return o.pt>=o.path.length;}
 function oyoSees(o,p){const d=Math.hypot(p.x-o.x,p.z-o.z);const range=(p.fl?14:6.5);if(d>range)return false;if(d>2.2){const fx=-Math.sin(o.yaw),fz=-Math.cos(o.yaw);if(((p.x-o.x)*fx+(p.z-o.z)*fz)/d<.3)return false;}return los(o.x,o.z,p.x,p.z);}
@@ -740,31 +758,35 @@ function onStart(m){S.phase='play';S.night=m.night;S.quota=m.quota;S.bank=0;S.pl
  for(const k in ENT)dropEnt(k);clearItems();m.items.forEach(i=>addItem(i));LC.hold=null;LC.stam=1;LC.spec=null;
  const p=m.pos[S.me];if(p){B.x=p.x;B.z=p.z;B.yaw=p.yaw;B.pitch=0;B.fl=1;}
  showLayer(null);hudOn();buildButtons();if(grain)grain.uniforms.g.value=0;voiceSync();
- banner(TR(`${m.night}日目の夜。ノルマ ${m.quota}点`,`Night ${m.night}. Quota: ${m.quota} pts`),3.2);
+ showBrief(m.night,m.quota);
  tip('t1',K('忘れ物を左クリックでつかみ（押している間だけ持つ）、玄関の「忘れ物」箱まで運ぶ。右クリックで投げる','忘れ物を「つかむ」で持ち、玄関の「忘れ物」箱まで運ぶ'),K('Hold left click to grab lost property and carry it to the box at the entrance. Right click throws.','Tap Grab to pick things up and carry them to the box at the entrance.'));
  tip('t2','ぶつけると値段が下がり、大きな音がする。走る音や大声も、オヨビさんに聞こえる','Bumping things lowers their value and makes noise. So do running and shouting — the Caller hears it all.');
  SND.bells([523.25,392],.3,.15);hud();}
-function onSnap(m){S.tl=m.tl;S.bank=m.bank;const seen=new Set();
+function onSnap(m){S.tl=m.tl;S.bank=m.bank;S.ex=m.ex||0;const seen=new Set();
  for(const id in m.P){const q=m.P[id];if(id===S.me){LC.slow=q[7];LC.remoteLv=q[6];continue;}const e=entFor('b:'+id,'stu',pcol(id),pn(id));seen.add('b:'+id);e.tx=q[0];e.tz=q[1];e.tyaw=q[2];e.tpitch=q[3];e.fl=q[4];e.lv=q[6];if(e.first===undefined){e.first=1;e.x=e.tx;e.z=e.tz;e.yaw=e.tyaw;}}
  if(m.O){const e=ENT.oyo||(ENT.oyo=Object.assign(makeOni(),{key:'oyo',x:m.O[0],z:m.O[1],yaw:m.O[2],tx:0,tz:0,tyaw:0,step:0,ph:0}));seen.add('oyo');e.tx=m.O[0];e.tz=m.O[1];e.tyaw=m.O[2];e.mode=m.O[3];}
  for(const k in ENT)if(!seen.has(k))dropEnt(k);
  const live=new Set();for(const q of m.I){const it=S.items[q[0]];if(!it)continue;live.add(q[0]);it.tx=q[1];it.ty=q[2];it.tz=q[3];it.tyaw=q[4];it.val=q[5];it.held=q[6];if(it.x===undefined){it.x=it.tx;it.y=it.ty;it.z=it.tz;it.yaw=it.tyaw;}}
  for(const id in S.items)if(!live.has(+id))removeItem(+id);}
-function addItem(i){const g=itemMesh(i.t);scene.add(g);S.items[i.id]={id:i.id,t:i.t,val:i.val,g,held:0};}
+function addItem(i){const g=itemMesh(i.t);const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:sparkTex,color:0xffe08a,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));sp.scale.set(.55,.55,1);sp.position.y=IT[i.t].heavy?1.05:.3;g.add(sp);g.userData.spark=sp;scene.add(g);S.items[i.id]={id:i.id,t:i.t,val:i.val,g,held:0};}
 function removeItem(id){const it=S.items[id];if(!it)return;scene.remove(it.g);delete S.items[id];if(LC.hold===id)LC.hold=null;}
 function clearItems(){for(const id in S.items)removeItem(+id);}
+function showBrief(n,q){const b=$('#brief');$('#briefT').textContent=TR(`${n}日目の夜　今夜の目標`,`Night ${n}: tonight's goal`);
+ $('#briefB').innerHTML=TR(`<li><b>光っている忘れ物</b>を探して、左クリック長押しでつかむ</li><li>玄関の<b>「忘れ物」箱</b>まで運ぶ（緑の光が目印）。点数がたまる</li><li><b>${q}点</b>たまったら、<b>全員で箱のまわりに集まる</b>と脱出！</li>`,`<li>Find the <b>glowing lost property</b> and hold left click to grab it</li><li>Carry it to the <b>return box</b> at the entrance (the green light). You score points</li><li>At <b>${q} pts</b>, <b>everyone gathers at the box</b> to escape!</li>`);
+ $('#briefN').textContent=TR(`午前6時までに脱出できないと失敗。オヨビさんに見つからないように。`,`Fail if you haven't escaped by 6 a.m. Don't let the Caller catch you.`);
+ b.classList.add('on');clearTimeout(showBrief.t);showBrief.t=setTimeout(()=>b.classList.remove('on'),11000);}
 function onFx(m){const it=S.items[m.id];
  if(m.k==='bump'){SND.bump(m.x,m.z);popAt(m.x,1.1,m.z,`-${m.loss}`,'bad');}
  if(m.k==='break'){SND.smash(m.x,m.z);spawnPuff(m.x,m.z,0xddccbb);popAt(m.x,1.2,m.z,TR('こわれた！','BROKEN!'),'bad');feed(TR(`${itName(m.t2)}がこわれた……`,`The ${itName(m.t2)} broke…`),'red');removeItem(m.id);}
- if(m.k==='bank'){SND.bank();popAt(m.x,1.3,m.z,`+${m.val}`,'good');feed(TR(`${itName(m.t2)}を回収（${m.val}点）`,`Returned: ${itName(m.t2)} (${m.val} pts)`),'gold');S.bank=m.bank;removeItem(m.id);if(S.bank>=S.quota&&!LC.quotaSaid){LC.quotaSaid=1;banner(TR('ノルマ達成！ あとは朝まで生き残れ','Quota met! Now survive until morning'),3);}}}
+ if(m.k==='bank'){SND.bank();popAt(m.x,1.3,m.z,`+${m.val}`,'good');feed(TR(`${itName(m.t2)}を回収（${m.val}点）`,`Returned: ${itName(m.t2)} (${m.val} pts)`),'gold');S.bank=m.bank;removeItem(m.id);if(S.bank>=S.quota&&!LC.quotaSaid){LC.quotaSaid=1;banner(TR('ノルマ達成！ 全員で玄関の箱に集まれば脱出！','Quota met! Everyone gather at the box to escape!'),4);SND.bells([659.25,783.99,1046.5],.1,.16);}}}
 const QC=[['こっち！','Over here!'],['助けて！','Help!'],['逃げろ！','Run!'],['手伝って！','Give me a hand!']];
 function onQc(m){const t=TR(QC[m.k][0],QC[m.k][1]);const e=ENT['b:'+m.id];const x=e?e.x:B.x,z=e?e.z:B.z;
  popAt(x,2.15,z,`${pn(m.id)}：${t}`,'');SND.yell(m.id===S.me?null:[x,z],m.k);}
-function onNightEnd(m){S.phase='end';S.players=m.players;showLayer('end');hudOff();clearItems();try{document.exitPointerLock&&document.exitPointerLock();}catch(e){}if(grain)grain.uniforms.g.value=0;LC.quotaSaid=0;
+function onNightEnd(m){S.phase='end';$('#brief').classList.remove('on');S.players=m.players;showLayer('end');hudOff();clearItems();try{document.exitPointerLock&&document.exitPointerLock();}catch(e){}if(grain)grain.uniforms.g.value=0;LC.quotaSaid=0;
  const win=m.ok&&m.last;
  $('#endSub').textContent=TR(`${m.night}日目の夜`,`Night ${m.night}`);
- $('#endTitle').textContent=m.ok?(win?TR('全部の夜を乗りきった！','You made it through every night!'):TR('ノルマ達成','Quota met')):m.why==='wipe'?TR('全員つかまった','Everyone got caught'):TR('ノルマに届かなかった','Quota missed');
- $('#endBody').innerHTML=`<div>${TR('回収した点数','Points returned')}： <b>${m.bank}</b> / ${m.quota}</div><div>${TR('回収した忘れ物','Items returned')}： ${m.got}　${TR('こわした物','Broken')}： ${m.broke}</div><div>${TR('名前を呼ばれた人','Caught')}： ${m.caught.length?m.caught.map(id=>esc(pn(id))).join('、'):'—'}</div>`;
+ $('#endTitle').textContent=m.ok?(win?TR('全部の夜を乗りきった！','You made it through every night!'):m.why==='escape'?TR('脱出成功！','You escaped!'):TR('朝まで生き残った！','You made it to morning!')):m.why==='wipe'?TR('全員つかまった','Everyone got caught'):TR('時間切れ…','Out of time…');
+ $('#endBody').innerHTML=`<div class="dim small">${TR('クリア条件：ノルマの点数を集めて、全員で玄関の箱から脱出する（6時までに）','To clear: reach the quota, then everyone escapes at the return box (before 6 a.m.)')}</div><div>${TR('回収した点数','Points returned')}： <b>${m.bank}</b> / ${m.quota}</div><div>${TR('回収した忘れ物','Items returned')}： ${m.got}　${TR('こわした物','Broken')}： ${m.broke}</div><div>${TR('名前を呼ばれた人','Caught')}： ${m.caught.length?m.caught.map(id=>esc(pn(id))).join('、'):'—'}</div>`;
  $('#again').textContent=m.ok&&!m.last?TR('次の夜へ','Next night'):TR('もう一回','Play again');
  $('#again').hidden=!S.host;if(!S.host)$('#endBody').innerHTML+=`<div class="dim small">${TR('ホストが次を始めるのを待っています','Waiting for the host')}</div>`;
  m.ok?SND.bells([523.25,659.25,783.99],.12,.18):SND.catch();}
@@ -802,6 +824,9 @@ const clock=tl=>{const g=(CFG.night-tl)/CFG.night*6;const h=Math.floor(g),mm=Mat
 function hud(){const me=S.players[S.me],dead=me&&!me.alive;
  $('#timer').textContent=TR('午前 ','')+clock(S.tl)+TR('',' a.m.');
  $('#nightP').textContent=TR(`${S.night}日目`,`Night ${S.night}`);
+ const lp=Object.keys(S.players).filter(alive);const inN=lp.filter(id=>{const p=id===S.me?B:ENT['b:'+id];return p&&atExit(p.x,p.z);}).length;
+ $('#obj').innerHTML=dead?TR('仲間の脱出を見守ろう','Watch your friends try to escape'):S.bank>=S.quota?(S.ex>0?TR(`脱出まで ${Math.max(0,Math.ceil(3-S.ex))}…`,`Escaping in ${Math.max(0,Math.ceil(3-S.ex))}…`):TR(`<b>③ ノルマ達成！</b> 全員で玄関の箱に集まると脱出（${inN}/${lp.length}人）`,`<b>③ Quota met!</b> Everyone gather at the box to escape (${inN}/${lp.length})`))
+  :LC.hold?TR(`<b>②</b> 玄関の「忘れ物」箱まで運ぶ（矢印の方向）`,`<b>②</b> Carry it to the return box (follow the arrow)`):TR(`<b>①</b> 光っている忘れ物を探して、左クリック長押しでつかむ`,`<b>①</b> Find something glowing and hold left click to grab it`);
  $('#qp').textContent=TR(`回収 ${S.bank} / ノルマ ${S.quota}`,`${S.bank} / ${S.quota} pts`);$('#qp').classList.toggle('ok',S.bank>=S.quota);
  $('#roleP').textContent=dead?TR('名前を呼ばれた（観戦中・クリックで切替）','Caught (spectating · click to switch)'):TR('放課後回収部','After Hours Club');
  $('#stamP').hidden=dead;$('#micP').hidden=dead||!micStream;$('#qc').hidden=dead;$('#tb').style.visibility=dead?'hidden':'';
@@ -825,11 +850,13 @@ function applyLang(){document.documentElement.lang=lang;document.querySelectorAl
  $('#langBtn').textContent=lang==='en'?'日本語':'English';$('#name').placeholder=TR('例：たなか','e.g. Alex');micUI();
  $('#rulesBody').innerHTML=TR(
  `<p class="small" style="margin:0 0 8px">夜見坂高校の「放課後回収部」。夜の校舎に忍び込み、生徒たちの忘れ物を回収して、朝6時までにノルマの点数を集める。</p>
+  <p><b>クリア条件</b>：光っている忘れ物を玄関の「忘れ物」箱まで運んで<b>ノルマの点数</b>を集め、<b>全員で箱のまわりに集まって脱出</b>する。午前6時までに脱出できないと失敗。</p>
   <p><b>運ぶ</b>：左クリック長押しでつかみ、玄関の「忘れ物」箱まで運ぶ。人体模型のような重い物は、2人でつかむと速い。<b>壁や机にぶつけると値段が下がり</b>、壊れることもある。</p>
   <p><b>音に注意</b>：走る足音、ぶつけた音、大声、合図はオヨビさんに聞こえる。マイクを使うと、近くの仲間にだけ声が届く。40秒ごとの校内放送で、誰かの名前が呼ばれる。</p>
   <p><b>オヨビさん</b>：最初は職員室にいて、少しすると出てくる。ライトをつけていると遠くからでも見つかる。捕まると、その夜は観戦になる。</p>
   <p class="small dim">試作版です。クレジット：骨組みとモーション Quaternius (CC0)、3Dモデルの一部 Tripo AIで生成、机・椅子・テクスチャ Poly Haven (CC0)。効果音はすべて自作。</p>`,
  `<p class="small" style="margin:0 0 8px">Yomisaka High's After Hours Club sneaks into the night school to recover lost property. Return enough points before 6 a.m.</p>
+  <p><b>To clear a night</b>: carry glowing lost property to the return box at the entrance until you reach the <b>quota</b>, then <b>everyone gathers at the box to escape</b>. If you haven't escaped by 6 a.m., you fail.</p>
   <p><b>Carry</b>: hold left click to grab, then take it to the box at the entrance. Heavy things like the anatomy model move faster with two people. <b>Bumping walls and desks lowers the value</b> — things can break.</p>
   <p><b>Noise</b>: running, bumps, shouting and quick-chat all reach the Caller. With a mic, only nearby friends hear you. Every 40 s the PA calls someone's name.</p>
   <p><b>The Caller</b> starts in the staff room and comes out soon. A lit flashlight is visible from far away. If you're caught, you spectate for the rest of the night.</p>
@@ -842,14 +869,15 @@ addEventListener('keydown',e=>{if(document.activeElement&&document.activeElement
  if(S.phase!=='play')return;
  if(e.code==='KeyF')act('fl');if(e.code==='KeyE'||e.code==='KeyG')act('gr');
  const n=['Digit1','Digit2','Digit3','Digit4'].indexOf(e.code);if(n>=0)act('qc'+n);});
-addEventListener('keyup',e=>{keys[e.code]=false;});addEventListener('blur',()=>{for(const k in keys)keys[k]=false;});
+addEventListener('keyup',e=>{keys[e.code]=false;});
+addEventListener('keydown',()=>{if($('#brief').classList.contains('on')&&S.phase==='play')setTimeout(()=>$('#brief').classList.remove('on'),1200);});addEventListener('blur',()=>{for(const k in keys)keys[k]=false;});
 function look(dx,dy){if(PAUSED)return;const k=.0032*SET.sens;B.yaw-=dx*k;B.pitch=clamp(B.pitch-dy*k,-1.2,1.2);}
 let drag=false,lx=0,ly=0,lockFail=false,locked=false;
 document.addEventListener('pointerlockerror',()=>{lockFail=true;});
 document.addEventListener('pointerlockchange',()=>{const was=locked;locked=document.pointerLockElement===cv;$('#clickHint').hidden=locked||lockFail;
  if(was&&!locked&&S.phase==='play'&&!$('#settings').classList.contains('on'))openSettings();});
 cv.addEventListener('contextmenu',e=>e.preventDefault());
-cv.addEventListener('mousedown',e=>{initAudio();if(S.phase!=='play')return;const me=S.players[S.me];
+cv.addEventListener('mousedown',e=>{initAudio();$('#brief').classList.remove('on');if(S.phase!=='play')return;const me=S.players[S.me];
  if(me&&!me.alive){nextSpec();return;}
  if(locked||lockFail){if(e.button===0)act('grab');if(e.button===2)act('th');if(locked)return;}
  drag=true;lx=e.clientX;ly=e.clientY;if(!lockFail){try{const p=cv.requestPointerLock&&cv.requestPointerLock();if(p&&p.catch)p.catch(()=>{lockFail=true;});}catch(_){lockFail=true;}}});
@@ -911,6 +939,8 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;tt+=dt;
   let hint='';if(!LC.hold){const fx=-Math.sin(c.yaw),fz=-Math.cos(c.yaw);let best=null,bd=1e9;for(const id in S.items){const it=S.items[id];if(it.x===undefined)continue;const dx=it.x-c.x,dz=it.z-c.z,d=Math.hypot(dx,dz);if(d>2.1||(d>.6&&(dx*fx+dz*fz)/d<.45))continue;if(d<bd){bd=d;best=it;}}
    if(best)hint=`${itName(best.t)}　${best.val}${TR('点','pts')}${IT[best.t].heavy?TR('（重い）',' (heavy)'):''}`;}
   else{const it=S.items[LC.hold];if(it)hint=`${itName(it.t)}　${it.val}${TR('点','pts')}${it.held>1?TR('（2人で運搬中）',' (carrying together)'):''}`;}
+ {const dx=ZONE.cx-c.x,dz=ZONE.cz-c.z,dist=Math.hypot(dx,dz);const show=(LC.hold||S.bank>=S.quota)&&dist>2.2;const a=$('#arrow');a.style.display=show?'flex':'none';
+   if(show){const rel=angD(Math.atan2(-dx,-dz),c.yaw);$('#arrowI').style.transform=`rotate(${(-rel*180/Math.PI).toFixed(0)}deg)`;$('#arrowT').textContent=TR(`忘れ物箱 ${dist.toFixed(0)}m`,`Box ${dist.toFixed(0)} m`);}}
   const hh=$('#holdHint');hh.style.display=hint?'block':'none';hh.textContent=hint;
   $('#mic i').style.width=Math.round(LC.lvS*100)+'%';
  }else if(playing&&!meAlive){const e=ENT[LC.spec];if(!e)startSpec();if(e){const bx=e.x+Math.sin(e.yaw)*2.2,bz=e.z+Math.cos(e.yaw)*2.2;const p={x:bx,z:bz};solve(p,.2,'oni');cam.position.set(p.x,2.1,p.z);cam.lookAt(e.x,1.2,e.z);}torch.intensity=.6;$('#vign').style.opacity=0;$('#holdHint').style.display='none';}
@@ -930,14 +960,15 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;tt+=dt;
  spotPool.forEach((s,i)=>{const e=lit[i];if(!e){s.intensity=0;return;}s.intensity=1;const y=1.1;s.position.set(e.x+Math.cos(e.yaw)*.18-Math.sin(e.yaw)*.3,y,e.z-Math.sin(e.yaw)*.18-Math.cos(e.yaw)*.3);s.target.position.set(e.x-Math.sin(e.yaw)*5,y-.6+Math.sin(e.tpitch||0)*4,e.z-Math.cos(e.yaw)*5);});
  // items
  for(const id in S.items){const it=S.items[id];if(it.x===undefined){it.g.visible=false;continue;}it.g.visible=true;const kk=Math.min(1,dt*12);it.x+=(it.tx-it.x)*kk;it.z+=(it.tz-it.z)*kk;it.y+=(it.ty-it.y)*kk;it.yaw+=angD(it.tyaw,it.yaw)*kk;
-  const T=IT[it.t];const base=T.heavy?.75:.14;const wob=it.held?Math.sin(tt*9+ +id)*.05:0;it.g.position.set(it.x,base+it.y*(T.heavy?.15:.85)+wob,it.z);it.g.rotation.set(it.held?Math.sin(tt*7+ +id)*.12:0,it.yaw,it.held?Math.cos(tt*6+ +id)*.1:0);}
+  const T=IT[it.t];const base=T.heavy?.75:.14;if(it.g.userData.spark){const sp=it.g.userData.spark;sp.visible=!it.held;sp.material.opacity=.55+.45*Math.sin(tt*3+ +id);}const wob=it.held?Math.sin(tt*9+ +id)*.05:0;it.g.position.set(it.x,base+it.y*(T.heavy?.15:.85)+wob,it.z);it.g.rotation.set(it.held?Math.sin(tt*7+ +id)*.12:0,it.yaw,it.held?Math.cos(tt*6+ +id)*.1:0);}
  for(let i=puffs.length-1;i>=0;i--){const p=puffs[i];p.t+=dt;p.m.position.addScaledVector(p.v,dt);p.m.material.opacity=Math.max(0,.7-p.t*.8);if(p.t>.9){scene.remove(p.m);puffs.splice(i,1);}}
+ beacon.material.opacity=((S.bank>=S.quota&&playing?.28:.1)+Math.sin(tt*3)*.04)*clamp((Math.hypot(cam.position.x-ZONE.cx,cam.position.z-ZONE.cz)-1.2)/3,0,1);
  hallLamp.intensity=(Math.sin(tt*13)+Math.sin(tt*4.1)>1.2)?.9:0;hallTube.material.emissiveIntensity=hallLamp.intensity;
  setListener(cam.position.x,cam.position.y,cam.position.z,cam.rotation.y,cam.rotation.x);if(ac&&playing)voiceTick();
  hudT-=dt;if(hudT<=0&&playing){hudT=.25;hud();}
  if(window.__camHook)window.__camHook(dt);
  if(composer&&SET.q!=='low'){grain.uniforms.t.value=tt%10;composer.render();}else renderer.render(scene,cam);
- tipT-=dt;if(tipT<=0){if(tipQ.length&&playing){$('#tip').textContent=tipQ.shift();$('#tip').classList.remove('off');tipT=7.5;}else $('#tip').classList.add('off');}
+ tipT-=dt;if(tipT<=0){if(tipQ.length&&playing&&!$('#brief').classList.contains('on')){$('#tip').textContent=tipQ.shift();$('#tip').classList.remove('off');tipT=7.5;}else $('#tip').classList.add('off');}
  requestAnimationFrame(frame);}
 applyLang();
 let hLast=performance.now();setInterval(()=>{const n=performance.now(),d=Math.min(2,(n-hLast)/1000);hLast=n;if(S.host&&!PAUSED)hostTick(d);},50);
