@@ -547,7 +547,7 @@ const HANDS=new THREE.Group();cam.add(HANDS);HANDS.visible=false;
    const cl=new THREE.Mesh(new THREE.ConeGeometry(.007,.07,6),claw);cl.rotation.x=-Math.PI/2;cl.position.z=-.115;f.add(cl);fingers.push(f);}
   const th=new THREE.Group();th.position.set(-sd*.04,0,-.01);th.rotation.y=-sd*.7;hand.add(th);const tp=new THREE.Mesh(new THREE.CylinderGeometry(.008,.01,.06,6),skin);tp.rotation.x=Math.PI/2;tp.position.z=-.03;th.add(tp);
   arm.userData.fingers=fingers;arm.traverse(o=>{if(o.isMesh){o.renderOrder=999;o.frustumCulled=false;}});});}
-function handsTick(dt,moving){const show=amOni()&&(S.phase==='hunt'||S.phase==='hide')&&S.players[S.me]&&S.players[S.me].alive;HANDS.visible=!!show;if(!show)return;
+function handsTick(dt,moving,force){const show=force||amOni()&&(S.phase==='hunt'||S.phase==='hide')&&S.players[S.me]&&S.players[S.me].alive;HANDS.visible=!!show;if(!show)return;
  LC.ga=(LC.ga==null?9:LC.ga)+dt;const W=CFG.grabWind,t=LC.ga;let reach=0,spread=0,curl=.15,lift=0,shake=0;
  if(t<W){const u=t/W;reach=-.12*u;spread=.1*u;lift=.06*u;curl=0;}// wind up: pull back and open
  else if(t<W+.16){const u=(t-W)/.16;reach=-.12+.5*u;spread=.1-.16*u;lift=.06-.08*u;curl=u;}// lunge and close
@@ -1054,7 +1054,7 @@ const SHOT=!!QS.get('shot');
 if(SHOT){let vt=performance.now();window.__step=ms=>{vt+=ms;if(S.host&&!PAUSED)hostTick(ms/1000);last=vt-ms;frame(vt);};}
 let hLast=performance.now();if(!SHOT)setInterval(()=>{const n=performance.now(),d=Math.min(2,(n-hLast)/1000);hLast=n;if(S.host&&!PAUSED)hostTick(d);},50);
 if(!SHOT)requestAnimationFrame(frame);
-window.__mg={CH,playOnce,grain,hemi,torch,addMark,S,hostTick,hostCatch,hostAb,bcast,clientRecv,spawnPuff,makeOni,BAKEABLE,OCC,M,HS,B,D,LC,ENT,NODES,COL,act,send,cam,findPath,BS,entFor,pcol};
+window.__mg={HANDS,handsTick,CH,playOnce,grain,hemi,torch,addMark,S,hostTick,hostCatch,hostAb,bcast,clientRecv,spawnPuff,makeOni,BAKEABLE,OCC,M,HS,B,D,LC,ENT,NODES,COL,act,send,cam,findPath,BS,entFor,pcol};
 }
 </script>
 </body>
