@@ -902,15 +902,18 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;tt+=dt;
  hallLamp.intensity=(Math.sin(tt*13)+Math.sin(tt*4.1)>1.2)?.9:0;hallTube.material.emissiveIntensity=hallLamp.intensity;
  setListener(cam.position.x,cam.position.y,cam.position.z,cam.rotation.y,cam.rotation.x);
  hudT-=dt;if(hudT<=0&&playing){hudT=.25;hud();}
+ if(window.__camHook)window.__camHook(dt);
  if(composer&&SET.q!=='low'){grain.uniforms.t.value=tt%10;composer.render();}else renderer.render(scene,cam);
  tipT-=dt;if(tipT<=0){if(tipQ.length&&(playing)){$('#tip').textContent=tipQ.shift();$('#tip').classList.remove('off');tipT=7.5;}else $('#tip').classList.add('off');}
- requestAnimationFrame(frame);}
+ if(!SHOT)requestAnimationFrame(frame);}
 // own decoys: remember ids and owners for switching
 const _upd=upd;
 applyLang();
-let hLast=performance.now();setInterval(()=>{const n=performance.now(),d=Math.min(2,(n-hLast)/1000);hLast=n;if(S.host&&!PAUSED)hostTick(d);},50);
-requestAnimationFrame(frame);
-window.__mg={BAKEABLE,OCC,M,HS,B,D,LC,ENT,NODES,COL,act,send,cam,findPath,BS,entFor,pcol};
+const SHOT=!!QS.get('shot');
+if(SHOT){let vt=performance.now();window.__step=ms=>{vt+=ms;if(S.host&&!PAUSED)hostTick(ms/1000);last=vt-ms;frame(vt);};}
+let hLast=performance.now();if(!SHOT)setInterval(()=>{const n=performance.now(),d=Math.min(2,(n-hLast)/1000);hLast=n;if(S.host&&!PAUSED)hostTick(d);},50);
+if(!SHOT)requestAnimationFrame(frame);
+window.__mg={grain,hemi,torch,addMark,S,hostTick,hostCatch,hostAb,bcast,clientRecv,spawnPuff,makeOni,BAKEABLE,OCC,M,HS,B,D,LC,ENT,NODES,COL,act,send,cam,findPath,BS,entFor,pcol};
 }
 </script>
 </body>
