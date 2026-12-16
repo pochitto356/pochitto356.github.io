@@ -512,6 +512,24 @@ function makeOni(){if(CH.oni)return makeOniG();const g=new THREE.Group();g.userD
  scene.add(g);return {g,inner,head,oni:1,glow,arms,strands,ph:0};}
 function entFor(key,kind,col,name){if(ENT[key])return ENT[key];const e=kind==='oni'?makeOni():makeStudent(col,name,ciOf(col));Object.assign(e,{key,x:0,z:0,yaw:0,pitch:0,tx:0,tz:0,tyaw:0,tpitch:0,cr:0,fl:0,step:0,frz:0,seen:1});ENT[key]=e;return e;}
 const ciOf=col=>Math.max(0,COLORS.indexOf(col));
+// ---- being caught: pulled toward the demon, collapse, fade into smoke, a paper doll falls ----
+const DOLLS=[];let FADE=null;const fadeEl=()=>{if(!FADE){FADE=document.createElement('div');FADE.style.cssText='position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:14;transition:none';document.body.appendChild(FADE);}return FADE;};
+function dropDoll(x,z,name,col){const t=tex(128,256,(g,w,h)=>{g.clearRect(0,0,w,h);g.fillStyle='#f3efe4';g.strokeStyle='rgba(0,0,0,.25)';g.lineWidth=2;
+  g.beginPath();g.arc(64,44,26,0,7);g.fill();g.stroke();g.beginPath();g.moveTo(42,74);g.lineTo(86,74);g.lineTo(120,104);g.lineTo(112,118);g.lineTo(86,100);g.lineTo(90,236);g.lineTo(70,236);g.lineTo(64,170);g.lineTo(58,236);g.lineTo(38,236);g.lineTo(42,100);g.lineTo(16,118);g.lineTo(8,104);g.closePath();g.fill();g.stroke();
+  g.fillStyle=col||'#c33';g.fillRect(54,74,20,6);g.fillStyle='#1a1418';g.font='bold 22px "Klee One",serif';g.textAlign='center';const n=String(name||'').slice(0,5);[...n].forEach((ch,i)=>g.fillText(ch,64,116+i*24));});
+ const m=new THREE.Mesh(new THREE.PlaneGeometry(.42,.84),new THREE.MeshStandardMaterial({map:t,transparent:true,alphaTest:.3,emissive:0x3a3630,emissiveMap:t,side:THREE.DoubleSide,roughness:.9}));
+ m.position.set(x,1.3,z);scene.add(m);DOLLS.push({m,t:0,x,z,spin:(Math.random()-.5)*4,yaw:Math.random()*6});}
+function dollsTick(dt){for(const d of DOLLS){if(d.t>=9)continue;d.t+=dt;const u=Math.min(1,d.t/1.6);
+ d.m.position.set(d.x+Math.sin(d.t*3.1)*.12*(1-u),Math.max(.012,1.3-1.29*u*u),d.z+Math.cos(d.t*2.3)*.08*(1-u));
+ d.m.rotation.set(-Math.PI/2*u+Math.sin(d.t*4)*.5*(1-u),d.yaw+d.spin*d.t*(1-u),0);}}
+function startDying(e,oe,id){e.dying=1.7;e.dt0=1.7;e.ox=oe?oe.x:e.x;e.oz=oe?oe.z:e.z;e.label&&(e.label.visible=false);
+ e.tyaw=Math.atan2(-(e.ox-e.x),-(e.oz-e.z));const d=Math.hypot(e.ox-e.x,e.oz-e.z)||1;e.tx=e.ox+(e.x-e.ox)/d*.75;e.tz=e.oz+(e.z-e.oz)/d*.75;e.fl=0;e.cr=0;
+ playOnce(e,'Death01',2.4);e.doll=[pn(id),pcol(id)];
+ if(e.rig)e.rig.mats.forEach(m=>{m.transparent=true;m.depthWrite=true;});}
+function dyingTick(e,k,dt){e.dying-=dt;const el=e.dt0-e.dying;
+ if(e.rig){const a=e.rig.acts.Death01;if(a)a.timeScale=1.5;const f=clamp((el-1.0)/.6,0,1);e.rig.mats.forEach(m=>m.opacity=1-f);e.inner.position.y=-.05*f;}
+ if(el>.95&&!e.smoked){e.smoked=1;for(let i=0;i<3;i++)setTimeout(()=>spawnPuff(e.x,e.z,0x241820),i*120);dropDoll(e.x,e.z,e.doll[0],e.doll[1]);}
+ if(e.dying<=0)dropEnt(k);}
 function dropEnt(key){const e=ENT[key];if(!e)return;scene.remove(e.g);delete ENT[key];}
 
 /* ================= audio ================= */
@@ -541,28 +559,57 @@ function noise(dest,t,dur,f0,f1,q,v,type){const n=ac.sampleRate*dur|0,b=ac.creat
 function tone(dest,t,f,dur,v,type,f1){const o=ac.createOscillator();o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(f1)o.frequency.exponentialRampToValueAtTime(f1,t+dur);const g=ac.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.0008,t+dur);o.connect(g);g.connect(dest);o.start(t);o.stop(t+dur+.05);}
 /* ---------- the demon's own hands (first person) ---------- */
 const HANDS=new THREE.Group();cam.add(HANDS);HANDS.visible=false;
-{const skin=new THREE.MeshStandardMaterial({color:0xb9bcc4,roughness:.65,emissive:0x3a3c44,depthTest:false});const cloth=new THREE.MeshStandardMaterial({color:0x0c0c10,roughness:1,emissive:0x050507,depthTest:false});const claw=new THREE.MeshStandardMaterial({color:0x1b1712,roughness:.4,emissive:0x0d0a08,depthTest:false});
+{const skinTex=tex(256,256,(g,w,h)=>{g.fillStyle='#c4c6cc';g.fillRect(0,0,w,h);
+  for(let i=0;i<900;i++){g.fillStyle=`rgba(${80+Math.random()*60|0},${70+Math.random()*50|0},${90+Math.random()*60|0},${Math.random()*.08})`;g.beginPath();g.arc(Math.random()*w,Math.random()*h,2+Math.random()*10,0,7);g.fill();}
+  g.strokeStyle='rgba(70,60,110,.35)';for(let i=0;i<14;i++){g.lineWidth=.8+Math.random()*1.6;g.beginPath();let x=Math.random()*w,y=0;g.moveTo(x,y);while(y<h){x+=(Math.random()-.5)*14;y+=8+Math.random()*10;g.lineTo(x,y);}g.stroke();}});
+ const skin=new THREE.MeshStandardMaterial({map:skinTex,color:0xe0e2ea,roughness:.55,emissive:0x2a2c36,depthTest:false});
+ const cloth=new THREE.MeshStandardMaterial({color:0x0d0b0e,roughness:1,emissive:0x060406,side:THREE.DoubleSide,depthTest:false});
+ const claw=new THREE.MeshStandardMaterial({color:0x2a2218,roughness:.3,metalness:.1,emissive:0x0e0a06,depthTest:false});
+ // a gaunt tapered limb segment along -z (length L), radius r0 at the base and r1 at the tip
+ const limb=(L,r0,r1,seg)=>{const pts=[];for(let i=0;i<=8;i++){const u=i/8;pts.push(new THREE.Vector2(Math.max(.0005,(r0+(r1-r0)*u)*(1+.12*Math.sin(u*Math.PI))*(i===0||i===8?.7:1)),u*L));}const g=new THREE.LatheGeometry(pts,seg||8);g.rotateX(-Math.PI/2);return g;};
+ // a hooked claw: a cone bent downward
+ const clawGeo=(L,r)=>{const g=new THREE.ConeGeometry(r,L,6,4);g.translate(0,L/2,0);const p=g.attributes.position;for(let i=0;i<p.count;i++){const y=p.getY(i);p.setX(i,p.getX(i));p.setZ(i,p.getZ(i)-(y/L)*(y/L)*L*.45);}g.computeVertexNormals();g.rotateX(-Math.PI/2);return g;};
+ const joint=r=>new THREE.SphereGeometry(r,8,6);
  [-1,1].forEach(sd=>{const arm=new THREE.Group();HANDS.add(arm);arm.userData.sd=sd;
-  const sl=new THREE.Mesh(new THREE.CylinderGeometry(.05,.075,.3,10,1,true),cloth);sl.rotation.x=Math.PI/2;sl.position.z=.26;arm.add(sl);
-  const fa=new THREE.Mesh(new THREE.CylinderGeometry(.024,.032,.42,8),skin);fa.rotation.x=Math.PI/2;fa.position.z=-.02;arm.add(fa);
-  const hand=new THREE.Group();hand.position.z=-.25;hand.scale.setScalar(1.45);arm.add(hand);arm.userData.hand=hand;
-  const palm=new THREE.Mesh(new THREE.BoxGeometry(.075,.022,.09),skin);hand.add(palm);
-  const fingers=[];for(let i=0;i<4;i++){const f=new THREE.Group();f.position.set(-.03+i*.02,0,-.045);hand.add(f);
-   const ph=new THREE.Mesh(new THREE.CylinderGeometry(.007,.009,.085,6),skin);ph.rotation.x=Math.PI/2;ph.position.z=-.04;f.add(ph);
-   const cl=new THREE.Mesh(new THREE.ConeGeometry(.007,.07,6),claw);cl.rotation.x=-Math.PI/2;cl.position.z=-.115;f.add(cl);fingers.push(f);}
-  const th=new THREE.Group();th.position.set(-sd*.04,0,-.01);th.rotation.y=-sd*.7;hand.add(th);const tp=new THREE.Mesh(new THREE.CylinderGeometry(.008,.01,.06,6),skin);tp.rotation.x=Math.PI/2;tp.position.z=-.03;th.add(tp);
-  arm.userData.fingers=fingers;arm.traverse(o=>{if(o.isMesh){o.renderOrder=999;o.frustumCulled=false;}});});}
-function handsTick(dt,moving,force){const show=force||amOni()&&(S.phase==='hunt'||S.phase==='hide')&&S.players[S.me]&&S.players[S.me].alive;HANDS.visible=!!show;if(!show)return;
- LC.ga=(LC.ga==null?9:LC.ga)+dt;const W=CFG.grabWind,t=LC.ga;let reach=0,spread=0,curl=.15,lift=0,shake=0;
- if(t<W){const u=t/W;reach=-.12*u;spread=.1*u;lift=.06*u;curl=0;}// wind up: pull back and open
- else if(t<W+.16){const u=(t-W)/.16;reach=-.12+.5*u;spread=.1-.16*u;lift=.06-.08*u;curl=u;}// lunge and close
- else{const k=LC.gaK;const hold=k==='hold'?CFG.grabHold:k==='miss'?CFG.grabMiss:.3;const u=clamp((t-W-.16)/hold,0,1);
-  if(k==='hold'){reach=.34-.06*u;spread=-.06;lift=-.02;curl=1;shake=(1-u)*.012;}
-  else if(k==='miss'){reach=.38*(1-u)-.02*u;spread=-.06+.06*u;lift=-.02-.12*Math.sin(u*Math.PI)*.6;curl=1-u*.85;}
-  else{reach=.38*(1-u);spread=-.06*(1-u);curl=1-u*.85;}}
- const bobA=moving?Math.sin(performance.now()/120)*.012:Math.sin(performance.now()/700)*.006;
- HANDS.children.forEach(arm=>{const sd=arm.userData.sd;arm.position.set(sd*(.22+spread)+(Math.random()-.5)*shake,-.27+lift+bobA*sd,-.5-reach);arm.rotation.set(-.08+lift,sd*(.18-spread*.8),sd*.12);
-  arm.userData.fingers.forEach((f,i)=>{f.rotation.x=-curl*(1.1+i*.05);});arm.userData.hand.rotation.x=-curl*.25;});}
+  // ragged robe sleeve
+  const sg=new THREE.CylinderGeometry(.07,.115,.36,16,5,true);const sp=sg.attributes.position;for(let i=0;i<sp.count;i++){const y=sp.getY(i);if(y<-.17){const a=Math.atan2(sp.getZ(i),sp.getX(i));sp.setY(i,y-(.02+.05*Math.abs(Math.sin(a*3.7+sd))));}const k=1+(Math.random()-.5)*.08;sp.setX(i,sp.getX(i)*k);sp.setZ(i,sp.getZ(i)*k);}sg.computeVertexNormals();
+  const sl=new THREE.Mesh(sg,cloth);sl.rotation.x=Math.PI/2;sl.position.z=.24;arm.add(sl);
+  const fore=new THREE.Mesh(limb(.42,.036,.024,10),skin);fore.position.z=.16;arm.add(fore);
+  const wristJ=new THREE.Mesh(joint(.027),skin);wristJ.position.z=-.26;wristJ.scale.set(1.15,.8,1);arm.add(wristJ);
+  const hand=new THREE.Group();hand.position.z=-.265;hand.scale.setScalar(1.3);arm.add(hand);arm.userData.hand=hand;
+  const palm=new THREE.Mesh(new THREE.SphereGeometry(.05,12,8),skin);palm.scale.set(1,.32,1.05);palm.position.z=-.045;hand.add(palm);
+  const fingers=[];const FL=[[.05,.042,.034],[.056,.046,.036],[.053,.044,.035],[.045,.036,.03]];
+  for(let i=0;i<4;i++){const root=new THREE.Group();root.position.set((-.033+i*.022)*1,.002,-.088);root.rotation.y=(i-1.5)*-.09;hand.add(root);
+   const segs=[];let parent=root;FL[i].forEach((L,j)=>{const s=new THREE.Group();if(j>0)s.position.z=-FL[i][j-1];parent.add(s);
+    const r0=.0095-j*.0017,r1=r0-.0013;s.add(new THREE.Mesh(limb(L,r0,r1,7),skin));const kn=new THREE.Mesh(joint(r0*1.12),skin);s.add(kn);segs.push(s);parent=s;});
+   const c=new THREE.Mesh(clawGeo(.05,.0062),claw);c.position.z=-FL[i][2]+.004;c.rotation.x=.12;parent.add(c);
+   fingers.push({root,segs,ph:Math.random()*6});}
+  const th=new THREE.Group();th.position.set(-sd*.042,-.004,-.03);th.rotation.set(0,-sd*.85,-sd*.4);hand.add(th);
+  const t1=new THREE.Group();th.add(t1);t1.add(new THREE.Mesh(limb(.042,.011,.009,7),skin));const t2=new THREE.Group();t2.position.z=-.042;t1.add(t2);t2.add(new THREE.Mesh(limb(.034,.009,.007,7),skin));
+  const tc=new THREE.Mesh(clawGeo(.04,.006),claw);tc.position.z=-.032;t2.add(tc);
+  arm.userData.fingers=fingers;arm.userData.thumb=[t1,t2];arm.userData.st={x:sd*.27,y:-.36,z:-.42,rx:0,ry:0,rz:0,wx:0,curl:.35,spread:0};
+  arm.traverse(o=>{if(o.isMesh){o.renderOrder=999;o.frustumCulled=false;}});sl.renderOrder=995;fore.renderOrder=996;wristJ.renderOrder=997;palm.renderOrder=998;});}
+// pose targets from the grab timeline; everything eases toward them so motion has weight
+function handsTick(dt,moving,force){const show=force||amOni()&&(S.phase==='hunt'||S.phase==='hide')&&S.players[S.me]&&S.players[S.me].alive;HANDS.visible=!!show;if(!show){if(cam.fov!==72){cam.fov=72;cam.updateProjectionMatrix();}return;}
+ LC.ga=(LC.ga==null?9:LC.ga)+dt;const W=CFG.grabWind,t=LC.ga,k=LC.gaK,now=performance.now()/1000;LC.hw=(LC.hw||0)+dt*(moving?7.5:0);
+ let P={x:.26,y:-.35,z:-.46,rx:.22,ry:.16,rz:.25,wx:.1,curl:.35,spread:0,shake:.0015},rate=7,fov=72;
+ if(t<W){const u=t/W;P={x:.34,y:-.25,z:-.26,rx:.35,ry:.42,rz:.55,wx:-.55,curl:-.25,spread:.3,shake:.004+.004*u};rate=14;fov=72-2*u;}// rear back, fingers splayed
+ else if(t<W+.13){P={x:.22,y:-.27,z:-.44,rx:.38,ry:-.12,rz:.4,wx:-.3,curl:.2,spread:.3,shake:0};rate=42;fov=79;}// lunge
+ else{const hold=k==='hold'?CFG.grabHold:k==='miss'?CFG.grabMiss:.3;const u=clamp((t-W-.13)/hold,0,1);
+  if(k==='hold'){P={x:.19,y:-.28,z:-.42+.03*u,rx:.36,ry:-.14,rz:.5,wx:-.05,curl:.92,spread:.05,shake:.011*(1-u*.7)};rate=18;fov=76-4*u;}
+  else if(k==='miss'){if(u<.35){P={x:.15,y:-.29,z:-.45,rx:.34,ry:-.16,rz:.5,wx:0,curl:1.05,spread:-.05,shake:0};rate=16;}else{P={x:.3,y:-.46,z:-.48,rx:.0,ry:.25,rz:.35,wx:.45,curl:.75,spread:0,shake:.002};rate=4;}fov=72;}
+  else if(u<1){rate=8;}}
+ if(cam.fov!==fov){cam.fov+=(fov-cam.fov)*Math.min(1,dt*(fov>cam.fov?30:6));if(Math.abs(cam.fov-fov)<.05)cam.fov=fov;cam.updateProjectionMatrix();}
+ const a=Math.min(1,dt*rate);
+ HANDS.children.forEach((arm,ai)=>{const sd=arm.userData.sd,st=arm.userData.st;
+  const sw=moving?Math.sin(LC.hw+(sd>0?0:Math.PI)):0,breath=Math.sin(now*1.3+ai)*.007;
+  const tg={x:sd*P.x,y:P.y+breath+(moving?Math.abs(Math.cos(LC.hw))*.018:0),z:P.z+sw*.05,rx:P.rx+sw*.06,ry:sd*P.ry,rz:sd*P.rz,wx:P.wx,curl:P.curl,spread:P.spread};
+  for(const q in tg)st[q]+=(tg[q]-st[q])*a;
+  const sh=P.shake;arm.position.set(st.x+(Math.random()-.5)*sh,st.y+(Math.random()-.5)*sh,st.z);arm.rotation.set(st.rx,st.ry,st.rz);
+  arm.userData.hand.rotation.set(-st.wx,0,0);
+  arm.userData.fingers.forEach((f,i)=>{const tw=Math.sin(now*(2.1+i*.37)+f.ph)*.1*(st.curl<.9?1:.2);f.root.rotation.y=(i-1.5)*-(.09+st.spread*.5);
+   f.segs.forEach((s,j)=>{s.rotation.x=-(st.curl+tw)*(j===0?.75:j===1?1.05:.9);});});
+  const [t1,t2]=arm.userData.thumb;t1.rotation.x=-st.curl*.5;t2.rotation.x=-st.curl*.8;});}
 const SND={
  bells(fs,gap,v){if(!ac)return;let t=ac.currentTime+.03;fs.forEach(f=>{[[1,1],[2.76,.35],[5.4,.15]].forEach(([m,a])=>tone(master,t,f*m,1.6/Math.sqrt(m),v*a));t+=gap;});},
  cast(){this.bells([329.63,261.63,293.66,196],.5,.17);},
@@ -798,8 +845,10 @@ function clientRecv(m){switch(m.t){
  case 'pop':{if(m.why==='catch')playOnce(ENT['b:'+S.oni],'Hit_Head',1.3);const e=ENT['d:'+m.did];if(e){spawnPuff(e.x,e.z,0x9fe8ff);dropEnt('d:'+m.did);}SND.pop(m.x,m.z);
   if(m.o===S.me){LC.myDec=LC.myDec.filter(d=>d!==m.did);if(LC.ctl===m.did){LC.ctl=null;}feed(m.why==='catch'?TR('身代わりが捕まった！ 形代が燃え尽きた','Your stand-in was caught! The paper doll burned away'):m.why==='frz'?TR('金縛りで身代わりが消された','The Hold Still power destroyed your stand-in'):TR('身代わりが消えた','Your stand-in vanished'),'red');}
   else if(amOni()&&m.why==='catch'&&!tip('o3','つかんだのは身代わりだった。放送やくしゃみで光るのは本体だけ。本物を見抜こう','That was a stand-in. Only real bodies light up on PA calls and sneezes.'))feed(TR('……形代だった！','…Just a paper doll!'),'red');else if(amOni()&&m.why==='frz')feed(TR('金縛りで身代わりを見破った','The Hold Still power exposed a stand-in'),'gold');hud();break;}
- case 'caught':playOnce(ENT['b:'+S.oni],'Punch_Jab',.8);S.players=m.players;spawnPuff(m.x,m.z,0xff3020);dropEnt('b:'+m.id);SND.catch();
-  if(m.id===S.me){LC.ctl=null;banner(TR('名前を呼ばれた…','Your name was called…'),3);startSpec();}else feed(TR(`${pn(m.id)}が名前を呼ばれた`,`${pn(m.id)}'s name was called`),'red');hud();break;
+ case 'caught':{const oe0=ENT['b:'+S.oni];playOnce(oe0,'Punch_Jab',.8);S.players=m.players;SND.catch();const e=ENT['b:'+m.id];const oe=oe0||(S.oni===S.me?{x:B.x,z:B.z}:null);
+   if(e){delete ENT['b:'+m.id];ENT['x:'+m.id+':'+Date.now()]=e;startDying(e,oe,m.id);}else{spawnPuff(m.x,m.z,0x3a2030);dropDoll(m.x,m.z,pn(m.id),pcol(m.id));}
+   if(m.id===S.me)LC.caught={t:0,ox:oe?oe.x:m.x,oz:oe?oe.z:m.z-1};}
+  if(m.id===S.me){LC.ctl=null;setTimeout(()=>banner(TR('名前を呼ばれた…','Your name was called…'),3),1500);}else feed(TR(`${pn(m.id)}が名前を呼ばれた`,`${pn(m.id)}'s name was called`),'red');hud();break;
  case 'frz':{const e=ENT['b:'+m.id];if(m.id===S.me){LC.frz=m.dur;banner(TR('金縛り！ 動けない','Paralysed! You can\'t move'),m.dur);}hud();break;}
  case 'stun':LC.stun=m.dur;banner(TR('形代だった…！','Just a paper doll…!'),1.6);break;
  case 'miss':break;
@@ -819,7 +868,7 @@ function clientRecv(m){switch(m.t){
 const pn=id=>S.players[id]?S.players[id].name:'?';
 const pcol=id=>S.players[id]?COLORS[S.players[id].ci%COLORS.length]:'#aaa';
 function onStart(m){S.phase='hide';S.oni=m.oni;S.players=m.players;S.tl=m.hide;S.ch=m.ch;S.items=m.items;doorOpen=false;staffDoor.visible=true;
- for(const k in ENT)dropEnt(k);marks.length=0;LC.ctl=null;LC.myDec=[];LC.frz=0;LC.stun=0;LC.stam=1;LC.cd={1:0,2:0,3:0};LC.spec=null;LC.dashT=0;
+ for(const k in ENT)dropEnt(k);DOLLS.forEach(d=>scene.remove(d.m));DOLLS.length=0;LC.caught=null;marks.length=0;LC.ctl=null;LC.myDec=[];LC.frz=0;LC.stun=0;LC.stam=1;LC.cd={1:0,2:0,3:0};LC.spec=null;LC.dashT=0;
  const p=m.pos[S.me];if(p){B.x=p.x;B.z=p.z;B.yaw=0;B.pitch=0;B.cr=0;B.fl=amOni()?0:1;}
  showLayer(null);hudOn();syncItems();buildButtons();applyNV();
  if(amOni()){$('#blind').classList.add('on');tip('o1',K('扉が開いたら狩りの始まり。近づいて左クリックで捕まえる。暗くても鬼にはよく見える','扉が開いたら狩りの始まり。近づいて「つかまえる」で捕まえる。暗くても鬼にはよく見える'),K('When the door opens, the hunt begins. Get close and left-click to catch. The Caller sees in the dark.','When the door opens, the hunt begins. Get close and tap Catch. The Caller sees in the dark.'));}
@@ -830,7 +879,7 @@ function onSnap(m){S.tl=m.tl;S.castIn=m.ci;const seen=new Set();
  for(const id in m.P){const q=m.P[id];const isMe=id===S.me;if(isMe&&!LC.ctl){if(q[6])LC.frzSnap=1;continue;}
   const e=entFor('b:'+id,id===S.oni?'oni':'stu',pcol(id),pn(id));seen.add('b:'+id);upd(e,q);}
  for(const did in m.D){const q=m.D[did];if(did===LC.ctl)continue;const e=entFor('d:'+did,'stu',pcol(q[6]),pn(q[6]));e.owner=q[6];seen.add('d:'+did);upd(e,q);}
- for(const k in ENT)if(!seen.has(k))dropEnt(k);
+ for(const k in ENT)if(!seen.has(k)&&!ENT[k].dying)dropEnt(k);
  if(!S.host&&(S.phase!==m.ph)&&m.ph)S.phase=m.ph;}
 function upd(e,q){e.ty=q[7]||0;e.tx=q[0];e.tz=q[1];e.tyaw=q[2];e.tpitch=q[3];e.cr=q[4];e.fl=q[5];e.frz=q[6]||0;if(e.first===undefined){e.first=1;e.x=e.tx;e.z=e.tz;e.yaw=e.tyaw;}
  if(e.label)e.label.visible=!amOni();}
@@ -1020,6 +1069,12 @@ function frame(now){HANDS.visible=false;const dt=Math.min(.05,(now-last)/1000);l
   // heartbeat when the demon is near
   if(!oni){const o=ENT['b:'+S.oni];if(o&&S.phase==='hunt'){const d=Math.hypot(o.x-c.x,o.z-c.z);beatT-=dt;if(d<13&&beatT<=0){beatT=.38+d*.075;SND.beat(Math.min(1,1.2-d/13));}$('#vign').style.opacity=d<9?((9-d)/9*.85).toFixed(2):0;}else $('#vign').style.opacity=0;}
   if(oni&&S.phase==='hide'){$('#blindN').textContent=Math.ceil(S.tl);}
+ }else if(playing&&!meAlive&&LC.caught&&LC.caught.t<1.9){const C=LC.caught;C.t+=dt;if(C.t===dt){C.x=cam.position.x;C.y=cam.position.y;C.z=cam.position.z;C.yaw=cam.rotation.y;C.pitch=cam.rotation.x;}
+  const OE=ENT['b:'+S.oni];if(OE&&C.t<1.3){C.ox=OE.x;C.oz=OE.z;}const pd=Math.hypot(C.ox-C.x,C.oz-C.z)||1,pull=Math.min(.45,Math.max(0,pd-.9))*clamp(C.t/.3,0,1);C.px=C.x+(C.ox-C.x)/pd*pull;C.pz=C.z+(C.oz-C.z)/pd*pull;
+  const ty=Math.atan2(-(C.ox-C.px),-(C.oz-C.pz)),tp=Math.atan2(2.05-C.y,Math.hypot(C.ox-C.px,C.oz-C.pz)||1);const f=1-Math.pow(1-clamp(C.t/.35,0,1),3);
+  const sh=C.t<1.2?.03*(1-C.t/1.2):0;cam.position.set(C.px+(Math.random()-.5)*sh,C.y-clamp((C.t-.9)/.9,0,1)*.9+(Math.random()-.5)*sh,C.pz);
+  cam.rotation.set(C.pitch+angD(tp,C.pitch)*f+(C.t>.9?(C.t-.9)*.5:0),C.yaw+angD(ty,C.yaw)*f,(C.t>.9?(C.t-.9)*.35:0));
+  $('#vign').style.opacity=Math.min(1,.6+C.t*.4).toFixed(2);fadeEl().style.opacity=clamp((C.t-1.35)/.4,0,1);torch.intensity=0;if(C.t+dt>=1.9){fadeEl().style.opacity=0;startSpec();}
  }else if(playing&&!meAlive){// spectating
   const e=ENT[LC.spec];if(!e)startSpec();if(e){const bx=e.x+Math.sin(e.yaw)*2.2,bz=e.z+Math.cos(e.yaw)*2.2;const p={x:bx,z:bz};solve(p,.2,'oni');cam.position.set(p.x,2.1,p.z);cam.lookAt(e.x,1.2,e.z);}
   torch.intensity=.6;$('#vign').style.opacity=0;
@@ -1030,6 +1085,8 @@ function frame(now){HANDS.visible=false;const dt=Math.min(.05,(now-last)/1000);l
  for(const k in ENT){const e=ENT[k];const kk=Math.min(1,dt*10);const ox=e.x,oz=e.z;e.x+=(e.tx-e.x)*kk;e.z+=(e.tz-e.z)*kk;e.yaw+=angD(e.tyaw,e.yaw)*kk;
   const py=e.y||0;e.y=py+((e.ty||0)-py)*Math.min(1,dt*14);if(py>.05&&e.y<=.05)footAt(e.x,e.z,.9,.85);e.g.position.set(e.x,e.y,e.z);e.g.rotation.y=e.yaw;const mv=Math.hypot(e.x-ox,e.z-oz);e.step+=mv;
   const spd=dt>0?mv/dt:0;e.sw=(e.sw||0)+((Math.min(1,spd/2.6))-(e.sw||0))*Math.min(1,dt*8);e.ph+=mv*(e.oni?4.2:6.5);
+  if(e.dying>0)dyingTick(e,k,dt);
+  if(!ENT[k])continue;
   if(e.rig){animRig(e,spd,dt);if(!e.oni){if(e.label)e.label.position.y=e.cr?1.3:1.98;if(e.lensM)e.lensM.emissiveIntensity=e.fl?3:0;if(e.fl)lit.push(e);e.inner.rotation.z=e.frz?Math.sin(tt*40)*.03:0;}}
   else if(!e.oni){const sy=e.cr?.6:1;e.inner.scale.y+=(sy-e.inner.scale.y)*Math.min(1,dt*10);e.inner.position.y=Math.abs(Math.sin(e.ph))*.035*e.sw;if(e.label)e.label.position.y=e.cr?1.3:1.98;
    const sw=Math.sin(e.ph)*.6*e.sw;e.legs[0].rotation.x=sw;e.legs[1].rotation.x=-sw;e.arms[0].rotation.x=-sw*.8;
@@ -1045,7 +1102,7 @@ function frame(now){HANDS.visible=false;const dt=Math.min(.05,(now-last)/1000);l
  lit.sort((a,b)=>Math.hypot(a.x-cam.position.x,a.z-cam.position.z)-Math.hypot(b.x-cam.position.x,b.z-cam.position.z));
  spotPool.forEach((s,i)=>{const e=lit[i];if(!e){s.intensity=0;return;}s.intensity=1;const y=e.cr?.7:1.1;s.position.set(e.x+Math.cos(e.yaw)*.18-Math.sin(e.yaw)*.3,y,e.z-Math.sin(e.yaw)*.18-Math.cos(e.yaw)*.3);s.target.position.set(e.x-Math.sin(e.yaw)*5,y-.6+Math.sin(e.tpitch||0)*4,e.z-Math.cos(e.yaw)*5);});
  for(let i=marks.length-1;i>=0;i--){const m=marks[i];m.t-=dt;m.sp.material.opacity=Math.min(1,m.t/m.d*1.5)*(.7+.3*Math.sin(tt*10));if(m.t<=0){scene.remove(m.sp);marks.splice(i,1);}}
- for(let i=puffs.length-1;i>=0;i--){const p=puffs[i];p.t+=dt;p.m.position.addScaledVector(p.v,dt);p.m.material.opacity=Math.max(0,.7-p.t*.8);if(p.t>.9){scene.remove(p.m);puffs.splice(i,1);}}
+ dollsTick(dt);for(let i=puffs.length-1;i>=0;i--){const p=puffs[i];p.t+=dt;p.m.position.addScaledVector(p.v,dt);p.m.material.opacity=Math.max(0,.7-p.t*.8);if(p.t>.9){scene.remove(p.m);puffs.splice(i,1);}}
  for(let i=waves.length-1;i>=0;i--){const w=waves[i];w.t+=dt;w.m.scale.setScalar(1+w.t*24);w.m.material.opacity=Math.max(0,.7-w.t*1.4);if(w.t>.5){scene.remove(w.m);waves.splice(i,1);}}
  for(const k in itemMeshes){const g=itemMeshes[k];g.rotation.y+=dt*1.5;g.position.y=.55+Math.sin(tt*2+ +k)*.05;}
  hallLamp.intensity=(Math.sin(tt*13)+Math.sin(tt*4.1)>1.2)?.9:0;hallTube.material.emissiveIntensity=hallLamp.intensity;
