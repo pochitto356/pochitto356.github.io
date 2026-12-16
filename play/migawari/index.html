@@ -180,6 +180,7 @@ input[type=range]{width:100%;padding:0;accent-color:#7fe3ff}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
@@ -386,7 +387,30 @@ ISPOTS.push({x:-10.8,z:-6},{x:-10.8,z:-17},{x:-10.8,z:-28},{x:-7,z:1},{x:-7,z:-3
 const ENT={};// key -> {g,parts,...}
 const spotPool=[];for(let i=0;i<6;i++){const s=new THREE.SpotLight(0xfff0d2,0,17,.42,.6,1.5);scene.add(s);scene.add(s.target);spotPool.push(s);}
 function nameSprite(txt,col){const c=document.createElement('canvas');c.width=256;c.height=64;const g=c.getContext('2d');g.font='bold 32px "Zen Kaku Gothic New",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle='rgba(0,0,0,.55)';const w=Math.min(250,g.measureText(txt).width+26);g.fillRect(128-w/2,10,w,44);g.fillStyle=col;g.fillText(txt,128,33);const t=new THREE.CanvasTexture(c);const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:false,transparent:true}));sp.scale.set(.75,.19,1);sp.renderOrder=5;return sp;}
-function makeStudent(col,name,ci){ci=ci||0;const g=new THREE.Group();g.userData.avatar=1;const girl=ci%2===0;
+const CH={};
+if(!QS.get('oldchars')&&THREE.SkeletonUtils){new THREE.GLTFLoader(lman).load('students.glb',g=>{CH.stu=g;});new THREE.GLTFLoader(lman).load('oni.glb',g=>{CH.oni=g;});}
+function makeRig(gl,pick,scale){const root=THREE.SkeletonUtils.clone(gl.scene);const drop=[];
+ root.traverse(o=>{if(pick&&(o.name==='girl'||o.name==='boy')&&o.name!==pick)drop.push(o);});drop.forEach(o=>o.parent&&o.parent.remove(o));
+ const mats=[];root.traverse(o=>{if(o.isMesh){o.frustumCulled=false;o.material=o.material.clone();mats.push(o.material);}});
+ root.scale.setScalar(scale);root.rotation.y=Math.PI;const mixer=new THREE.AnimationMixer(root);const acts={};gl.animations.forEach(c=>acts[c.name]=mixer.clipAction(c));
+ return {root,mats,mixer,acts,cur:null};}
+function makeStudentG(col,name,ci){const girl=ci%2===0;const r=makeRig(CH.stu,girl?'girl':'boy',.9);
+ const g=new THREE.Group();g.userData.avatar=1;const inner=new THREE.Group();g.add(inner);inner.add(r.root);let lensM=null;
+ r.mats.forEach(m=>{const n=(m.name||'').replace(/\.\d+$/,'');if(n==='scarf')m.color.set(col);if(n==='hair')m.color.setHex([0x0c0c0f,0x2b1b11,0x121216,0x3b2815][ci%4]);if(n==='skin')m.color.setHex([0xe4cdb4,0xd8be9f,0xcaa98a][ci%3]);if(n==='lens')lensM=m;});
+ const sp=nameSprite(name,col);sp.position.y=1.98;g.add(sp);scene.add(g);
+ return {g,inner,label:sp,rig:r,lensM,head:new THREE.Object3D(),ph:0};}
+function makeOniG(){const r=makeRig(CH.oni,null,1.25);const g=new THREE.Group();g.userData.avatar=1;const inner=new THREE.Group();g.add(inner);inner.add(r.root);
+ const glow=new THREE.PointLight(0xff2a1a,.75,5.5);glow.position.set(0,2.1,-.4);g.add(glow);scene.add(g);return {g,inner,head:new THREE.Object3D(),oni:1,glow,rig:r,ph:0};}
+function animRig(e,spd,dt){const r=e.rig;e.spd=(e.spd||0)+(spd-(e.spd||0))*Math.min(1,dt*6);const v=e.spd;let a;
+ if(e.once&&e.onceT>0){e.onceT-=dt;a=e.once;}else{e.once=null;
+  if(e.oni)a=v>2.8?'Sprint_Loop':v>1.5?'Jog_Fwd_Loop':v>.2?'Walk_Loop':'Idle_Loop';
+  else a=e.cr?(v>.25?'Crouch_Fwd_Loop':'Crouch_Idle_Loop'):v>3.1?'Sprint_Loop':v>1.9?'Jog_Fwd_Loop':v>.2?'Walk_Loop':(e.fl?'Idle_Torch_Loop':'Idle_Loop');}
+ if(!r.acts[a])a='Idle_Loop';
+ if(a!==r.cur){const n=r.acts[a];n.reset();n.setLoop(/_Loop$/.test(a)?THREE.LoopRepeat:THREE.LoopOnce);n.clampWhenFinished=true;n.fadeIn(.18).play();if(r.cur&&r.acts[r.cur])r.acts[r.cur].fadeOut(.18);r.cur=a;}
+ r.acts[a].timeScale=e.frz?0:a==='Walk_Loop'?clamp(v/(e.oni?1.1:1.35),.5,1.7):a==='Crouch_Fwd_Loop'?clamp(v/1.0,.6,1.6):1;
+ r.mixer.update(dt);}
+function playOnce(e,name,dur){if(e&&e.rig){e.once=name;e.onceT=dur;}}
+function makeStudent(col,name,ci){if(CH.stu)return makeStudentG(col,name,ci||0);ci=ci||0;const g=new THREE.Group();g.userData.avatar=1;const girl=ci%2===0;
  const uni=std({color:girl?0x1d2335:0x171b24,roughness:.85}),shirt=std({color:0xe9e6dc,roughness:.8}),skin=std({color:[0xe4cdb4,0xd8be9f,0xcaa98a][ci%3],roughness:.7}),
   hairM=std({color:[0x0c0c0f,0x2b1b11,0x121216,0x3b2815][ci%4],roughness:.5}),sc=std({color:new THREE.Color(col),roughness:.6}),shoe=std({color:0xf0f0ea,roughness:.7}),sock=std({color:0x16171d}),dark=basic({color:0x0a0a0a});
  const inner=new THREE.Group();g.add(inner);
@@ -418,7 +442,7 @@ function makeStudent(col,name,ci){ci=ci||0;const g=new THREE.Group();g.userData.
  const tail2=new THREE.Mesh(new THREE.BoxGeometry(.09,.32,.035),sc);tail2.position.set(.07,1.25,-.17);tail2.rotation.x=-.12;inner.add(tail2);
  const sp=nameSprite(name,col);sp.position.y=1.98;g.add(sp);
  scene.add(g);return {g,inner,head,lens,label:sp,arms,legs,ph:0};}
-function makeOni(){const g=new THREE.Group();g.userData.avatar=1;const inner=new THREE.Group();g.add(inner);
+function makeOni(){if(CH.oni)return makeOniG();const g=new THREE.Group();g.userData.avatar=1;const inner=new THREE.Group();g.add(inner);
  const robe=std({color:0x0b0708,roughness:.95}),robe2=std({color:0x1a0b0b,roughness:.9}),mask=std({color:0xece4d6,roughness:.45}),hole=basic({color:0x050000}),eye=basic({color:0xff2a1a}),hair=std({color:0x050506,roughness:.4});
  const prof=[[0,0],[.46,0],[.4,.5],[.3,1.2],[.25,1.62],[.34,1.78],[.2,1.9],[0,1.92]].map(([x,y])=>new THREE.Vector2(x,y));
  inner.add(new THREE.Mesh(new THREE.LatheGeometry(prof,20),robe));
@@ -665,10 +689,10 @@ function clientRecv(m){switch(m.t){
  case 'snap':onSnap(m);break;
  case 'decoyR':if(m.ok){tip('r2',K('いまは身代わりを操作中。Tab か E で本体に戻れる。手を離した身代わりは、勝手に歩き回って鬼をひきつける','いまは身代わりを操作中。「切替」で本体に戻れる。手を離した身代わりは、勝手に歩き回って鬼をひきつける'),K('You are now controlling the decoy. Tab or E returns to your body. A decoy you let go wanders and draws the demon.','You are controlling the decoy. Tap Switch to return. A decoy you let go wanders and draws the demon.'));LC.ctl=m.did;LC.myDec.push(m.did);D.x=m.x;D.z=m.z;D.yaw=m.yaw;D.pitch=0;D.cr=0;D.fl=B.fl;S.ch=m.ch;SND.decoy();feed(TR('身代わりを出した。いまは身代わりを操作中（切替で本体へ）','Decoy out. You are controlling it (switch to return)'),'cy');}else feed(TR('身代わりはもう出せない','No decoys left'),'red');hud();break;
  case 'fx':onFx(m);break;
- case 'pop':{const e=ENT['d:'+m.did];if(e){spawnPuff(e.x,e.z,0x9fe8ff);dropEnt('d:'+m.did);}SND.pop(m.x,m.z);
+ case 'pop':{if(m.why==='catch')playOnce(ENT['b:'+S.oni],'Hit_Head',1.3);const e=ENT['d:'+m.did];if(e){spawnPuff(e.x,e.z,0x9fe8ff);dropEnt('d:'+m.did);}SND.pop(m.x,m.z);
   if(m.o===S.me){LC.myDec=LC.myDec.filter(d=>d!==m.did);if(LC.ctl===m.did){LC.ctl=null;}feed(m.why==='catch'?TR('身代わりが捕まった！','Your decoy was caught!'):m.why==='frz'?TR('金縛りで身代わりが消された','The paralysis destroyed your decoy'):TR('身代わりが消えた','Your decoy vanished'),'red');}
   else if(amOni()&&m.why==='catch'&&!tip('o3','つかんだのは身代わりだった。放送やくしゃみで光るのは本体だけ。本物を見抜こう','That was a decoy. Only real bodies light up on announcements and sneezes.'))feed(TR('……身代わりだった！','…It was a decoy!'),'red');else if(amOni()&&m.why==='frz')feed(TR('金縛りで身代わりを見破った','The paralysis exposed a decoy'),'gold');hud();break;}
- case 'caught':S.players=m.players;spawnPuff(m.x,m.z,0xff3020);dropEnt('b:'+m.id);SND.catch();
+ case 'caught':playOnce(ENT['b:'+S.oni],'Punch_Jab',.8);S.players=m.players;spawnPuff(m.x,m.z,0xff3020);dropEnt('b:'+m.id);SND.catch();
   if(m.id===S.me){LC.ctl=null;banner(TR('つかまった…','Caught…'),3);startSpec();}else feed(TR(`${pn(m.id)}がつかまった`,`${pn(m.id)} was caught`),'red');hud();break;
  case 'frz':{const e=ENT['b:'+m.id];if(m.id===S.me){LC.frz=m.dur;banner(TR('金縛り！ 動けない','Paralysed! You can\'t move'),m.dur);}hud();break;}
  case 'stun':LC.stun=m.dur;banner(TR('身代わりだった…！','It was a decoy…!'),1.6);break;
@@ -712,7 +736,7 @@ function addMark(x,z,k,dur){const sp=new THREE.Sprite(new THREE.SpriteMaterial({
 const puffs=[];function spawnPuff(x,z,col){for(let i=0;i<14;i++){const m=new THREE.Mesh(new THREE.SphereGeometry(.12,8,6),basic({color:col,transparent:true,opacity:.7}));m.position.set(x+(Math.random()-.5)*.4,.4+Math.random()*1.4,z+(Math.random()-.5)*.4);scene.add(m);puffs.push({m,v:V((Math.random()-.5)*1.2,Math.random()*1.2,(Math.random()-.5)*1.2),t:0});}}
 const waves=[];
 function onFx(m){if(m.k==='decoy'&&m.o===S.me){spawnPuff(m.x,m.z,0x9fe8ff);}
- if(m.k==='frz'){SND.frz(m.x,m.z);const w=new THREE.Mesh(new THREE.RingGeometry(.2,.5,40,1,-Math.PI/2-.68+m.yaw*0,1.36),basic({color:0xb070ff,transparent:true,opacity:.7,side:THREE.DoubleSide}));w.rotation.x=-Math.PI/2;w.rotation.z=m.yaw+Math.PI/2;w.position.set(m.x,.15,m.z);scene.add(w);waves.push({m:w,t:0});}
+ if(m.k==='frz'){playOnce(ENT['b:'+S.oni],'Spell_Simple_Shoot',1.1);SND.frz(m.x,m.z);const w=new THREE.Mesh(new THREE.RingGeometry(.2,.5,40,1,-Math.PI/2-.68+m.yaw*0,1.36),basic({color:0xb070ff,transparent:true,opacity:.7,side:THREE.DoubleSide}));w.rotation.x=-Math.PI/2;w.rotation.z=m.yaw+Math.PI/2;w.position.set(m.x,.15,m.z);scene.add(w);waves.push({m:w,t:0});}
  if(m.k==='sense'&&amOni())SND.sense();
  if(m.k==='dash')SND.dash();}
 
@@ -785,10 +809,12 @@ function applyLang(){document.documentElement.lang=lang;document.querySelectorAl
  $('#rulesBody').innerHTML=TR(
  `<p><b>逃げる側</b>：3分間、鬼から逃げ切る。<b>止まっているとき</b>に<b>身代わり</b>を出せる（Q）。出すと視点が身代わりに移り、操作できる。<b>切替（Tab・E）</b>で本体と行き来。手を離した身代わりは勝手に歩き回る。身代わりは最初2体、<b>お守り</b>を拾うと増える。</p>
   <p><b>居場所がバレるとき</b>：40秒ごとの<b>校内放送</b>／<b>走る</b>／お守りを拾う／身代わりを操作中、放っておいた本体の<b>くしゃみ</b>。机の下では<b>しゃがむ</b>と隠れやすい。ライトを消すと見つかりにくい。</p>
-  <p><b>鬼</b>：足が速く、机を飛び越え、暗闇が見える。<b>千里眼</b>（近くの本体が壁越しに見える）、<b>金縛り</b>（前方の本体を止め、身代わりを消す）、<b>瞬歩</b>（一瞬で前へ）。身代わりをつかむと少しのあいだ動けない。</p>`,
+  <p><b>鬼</b>：足が速く、机を飛び越え、暗闇が見える。<b>千里眼</b>（近くの本体が壁越しに見える）、<b>金縛り</b>（前方の本体を止め、身代わりを消す）、<b>瞬歩</b>（一瞬で前へ）。身代わりをつかむと少しのあいだ動けない。</p>
+  <p class="small dim">クレジット：人物の骨組みとモーション Quaternius「Universal Animation Library」(CC0)、机・椅子・テクスチャ Poly Haven (CC0)。効果音はすべて自作。</p>`,
  `<p><b>Hiders</b>: survive for 3 minutes. While <b>standing still</b> you can make a <b>decoy</b> (Q). You then control it. <b>Switch (Tab / E)</b> between your body and decoys. Decoys you let go of wander on their own. You start with 2; <b>charms</b> give more.</p>
   <p><b>You are revealed by</b>: the <b>announcement</b> every 40 s, <b>running</b>, picking up charms, and your idle body <b>sneezing</b> while you control a decoy. <b>Crouch</b> under desks to hide. Lights off = harder to spot.</p>
-  <p><b>The demon</b> is fast, vaults desks and sees in the dark. Powers: <b>Sense</b> (nearby bodies through walls), <b>Paralyse</b> (freezes bodies ahead and destroys decoys), <b>Dash</b>. Grabbing a decoy stuns it briefly.</p>`);
+  <p><b>The demon</b> is fast, vaults desks and sees in the dark. Powers: <b>Sense</b> (nearby bodies through walls), <b>Paralyse</b> (freezes bodies ahead and destroys decoys), <b>Dash</b>. Grabbing a decoy stuns it briefly.</p>
+  <p class="small dim">Credits: character rig and animations by Quaternius, Universal Animation Library (CC0); desks, chairs and textures from Poly Haven (CC0). All sound effects are original.</p>`);
  if(!loaded)$('#loadMsg').textContent=TR('校舎を読み込み中…','Loading the school…');}
 
 /* ================= input ================= */
@@ -882,7 +908,8 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;tt+=dt;
  for(const k in ENT){const e=ENT[k];const kk=Math.min(1,dt*10);const ox=e.x,oz=e.z;e.x+=(e.tx-e.x)*kk;e.z+=(e.tz-e.z)*kk;e.yaw+=angD(e.tyaw,e.yaw)*kk;
   e.g.position.set(e.x,0,e.z);e.g.rotation.y=e.yaw;const mv=Math.hypot(e.x-ox,e.z-oz);e.step+=mv;
   const spd=dt>0?mv/dt:0;e.sw=(e.sw||0)+((Math.min(1,spd/2.6))-(e.sw||0))*Math.min(1,dt*8);e.ph+=mv*(e.oni?4.2:6.5);
-  if(!e.oni){const sy=e.cr?.6:1;e.inner.scale.y+=(sy-e.inner.scale.y)*Math.min(1,dt*10);e.inner.position.y=Math.abs(Math.sin(e.ph))*.035*e.sw;if(e.label)e.label.position.y=e.cr?1.3:1.98;
+  if(e.rig){animRig(e,spd,dt);if(!e.oni){if(e.label)e.label.position.y=e.cr?1.3:1.98;if(e.lensM)e.lensM.emissiveIntensity=e.fl?3:0;if(e.fl)lit.push(e);e.inner.rotation.z=e.frz?Math.sin(tt*40)*.03:0;}}
+  else if(!e.oni){const sy=e.cr?.6:1;e.inner.scale.y+=(sy-e.inner.scale.y)*Math.min(1,dt*10);e.inner.position.y=Math.abs(Math.sin(e.ph))*.035*e.sw;if(e.label)e.label.position.y=e.cr?1.3:1.98;
    const sw=Math.sin(e.ph)*.6*e.sw;e.legs[0].rotation.x=sw;e.legs[1].rotation.x=-sw;e.arms[0].rotation.x=-sw*.8;
    e.arms[1].rotation.x+=((e.fl?-1.15+(e.tpitch||0)*.6:sw*.8)-e.arms[1].rotation.x)*Math.min(1,dt*10);
    e.head.rotation.x=(e.tpitch||0)*.6;
@@ -913,7 +940,7 @@ const SHOT=!!QS.get('shot');
 if(SHOT){let vt=performance.now();window.__step=ms=>{vt+=ms;if(S.host&&!PAUSED)hostTick(ms/1000);last=vt-ms;frame(vt);};}
 let hLast=performance.now();if(!SHOT)setInterval(()=>{const n=performance.now(),d=Math.min(2,(n-hLast)/1000);hLast=n;if(S.host&&!PAUSED)hostTick(d);},50);
 if(!SHOT)requestAnimationFrame(frame);
-window.__mg={grain,hemi,torch,addMark,S,hostTick,hostCatch,hostAb,bcast,clientRecv,spawnPuff,makeOni,BAKEABLE,OCC,M,HS,B,D,LC,ENT,NODES,COL,act,send,cam,findPath,BS,entFor,pcol};
+window.__mg={CH,playOnce,grain,hemi,torch,addMark,S,hostTick,hostCatch,hostAb,bcast,clientRecv,spawnPuff,makeOni,BAKEABLE,OCC,M,HS,B,D,LC,ENT,NODES,COL,act,send,cam,findPath,BS,entFor,pcol};
 }
 </script>
 </body>
