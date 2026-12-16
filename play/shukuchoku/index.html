@@ -119,7 +119,7 @@ body:not(.touch) #acts{display:none}
   <div data-i18n="ctl" class="ctl">PC：WASD・矢印キーで移動／マウスで見回す（最初に画面を1回クリック）／<b>左クリックで照らしてメモ、右クリックで物音をメモ</b>／机の前でE（Escでマウスを解放）<br>スマホ：左下をなぞって移動／画面の他の場所をなぞって見回す</div>
   <button id="go" type="button" disabled>校舎を読み込み中…</button>
   <div id="rec"></div>
-  <details data-i18n="credits" class="note"><summary>クレジット</summary>床・壁・金属などの素材と、学校の机・椅子・看板の3Dモデル：Poly Haven（CC0）／効果音の一部：AudioLDM 2 で生成（CC BY-NC-SA 4.0）／3D描画：three.js／フォント：Klee One・Zen Kaku Gothic New（SIL OFL）／制作：pochitto games（Claudeと共同制作）</details>
+  <details data-i18n="credits" class="note"><summary>クレジット</summary>床・壁・金属などの素材と、学校の机・椅子・看板の3Dモデル：Poly Haven（CC0）／上履きと窓の外の人影の3Dモデル：Tripo AIで生成（人影の骨組みはQuaternius、CC0）／効果音の一部：AudioLDM 2 で生成（CC BY-NC-SA 4.0）／3D描画：three.js／フォント：Klee One・Zen Kaku Gothic New（SIL OFL）／制作：pochitto games（Claudeと共同制作）</details>
   <div class="note" data-i18n="note">音を出して遊んでください（ヘッドホン推奨）。異変26種。初回は校舎の読み込みに少し時間がかかります。</div>
  </div>
 </div>
@@ -211,7 +211,7 @@ const EN={
  intro:'Tonight you are on night duty. From midnight to 6 a.m., walk the second-floor corridor with a flashlight once an hour, and record what you find in the <b>patrol log</b> on the desk at the far end.',
  rules:'<li>If something is different from usual (an anomaly), shine your flashlight on it and use <b>“Light &amp; note”</b>. If you hear something strange, use <b>“Note a sound”</b></li><li>At the desk, write “Something’s wrong (what you noted)”</li><li>If nothing was wrong, write “All clear”</li><li>Not every anomaly can be seen. <b>Listen carefully</b></li><li>A wrong entry sends you back to midnight. Six correct entries in a row and morning comes</li><li>Some noises, like wind or passing cars, are normal. And if you take too long on one patrol……</li>',
  ctl:'PC: WASD / arrow keys to move, mouse to look (click the screen once first). <b>Left click to light &amp; note, right click to note a sound</b>. Press E at the desk (Esc frees the mouse)<br>Phone: drag in the lower left to move, drag anywhere else to look',
- credits:'<summary>Credits</summary>Floor, wall and metal textures and the school desk, chair and sign models: Poly Haven (CC0) / Some sound effects: generated with AudioLDM 2 (CC BY-NC-SA 4.0) / 3D: three.js / Fonts: Klee One, Zen Kaku Gothic New (SIL OFL) / Made by pochitto games with Claude. Signs and posters in the school are in Japanese, as in a real Japanese school.',
+ credits:'<summary>Credits</summary>Floor, wall and metal textures and the school desk, chair and sign models: Poly Haven (CC0) / Indoor shoes and the figure outside the window: 3D models generated with Tripo AI (figure rig by Quaternius, CC0) / Some sound effects: generated with AudioLDM 2 (CC BY-NC-SA 4.0) / 3D: three.js / Fonts: Klee One, Zen Kaku Gothic New (SIL OFL) / Made by pochitto games with Claude. Signs and posters in the school are in Japanese, as in a real Japanese school.',
  note:'Play with sound on (headphones recommended). 26 anomalies. The first load takes a little while.',
  jMeta:'Area: 2F corridor　Recorded by: night watch',jBack:'← Go back and look again',none:'All clear',or:'or',
  stFound:'Anomalies found',stLaps:'Patrols',stMiss:'Mistakes',stTime:'Clear time',zukanH:'Anomaly log',again:'Another night'};
@@ -278,12 +278,36 @@ const mint=std({color:0x7f968d}),cream=std({color:0xd6d1c2}),frameM=std({color:0
 
 TAG='窓';plane(L+2,1.5,std({color:0x9fb4c8,transparent:true,opacity:.1,depthWrite:false,side:THREE.DoubleSide}),W/2+.01,1.75,-L/2+1,-Math.PI/2);
 // outside
-const skyTex=tex(1024,512,(g,w,h)=>{const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#070d22');gr.addColorStop(.7,'#1a2950');gr.addColorStop(1,'#26365e');g.fillStyle=gr;g.fillRect(0,0,w,h);for(let k=0;k<260;k++){g.fillStyle=`rgba(255,255,255,${.3+Math.random()*.7})`;g.fillRect(Math.random()*w,Math.random()*h*.6,1.5,1.5);}g.fillStyle='#03050b';g.beginPath();g.moveTo(0,h);for(let x=0;x<=w;x+=16)g.lineTo(x,h*.72-Math.sin(x*.01)*20-Math.sin(x*.037)*12-(x%160<40?30:0));g.lineTo(w,h);g.fill();});
+const skyTex=tex(2048,512,(g,w,h)=>{const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#050a1c');gr.addColorStop(.55,'#122046');gr.addColorStop(.78,'#22335f');gr.addColorStop(1,'#2c3c66');g.fillStyle=gr;g.fillRect(0,0,w,h);
+ for(let k=0;k<520;k++){const y=Math.random()*h*.62,a=(.25+Math.random()*.75)*(1-y/(h*.75));g.fillStyle=`rgba(${220+Math.random()*35|0},${225+Math.random()*30|0},255,${a})`;const r=Math.random()<.06?1.6:.9;g.beginPath();g.arc(Math.random()*w,y,r,0,7);g.fill();}
+ const hz=g.createLinearGradient(0,h*.55,0,h*.8);hz.addColorStop(0,'rgba(70,90,140,0)');hz.addColorStop(1,'rgba(70,90,140,.35)');g.fillStyle=hz;g.fillRect(0,h*.55,w,h*.25);
+ // far hills
+ g.fillStyle='#0d1530';g.beginPath();g.moveTo(0,h);for(let x=0;x<=w;x+=8)g.lineTo(x,h*.66-Math.sin(x*.004)*26-Math.sin(x*.011+1)*14-Math.sin(x*.031)*5);g.lineTo(w,h);g.fill();
+ // near town: roofs, a water tower and utility poles
+ const base=h*.8;g.fillStyle='#04060d';g.beginPath();g.moveTo(0,h);let x=0;const lit=[];
+ while(x<w){const bw=26+Math.random()*60,bh=10+Math.random()*34;const y=base-bh;
+  if(Math.random()<.55){g.lineTo(x,y);g.lineTo(x+bw/2,y-10-Math.random()*8);g.lineTo(x+bw,y);}else{g.lineTo(x,y);g.lineTo(x+bw,y);}
+  if(Math.random()<.35)lit.push([x+6+Math.random()*(bw-14),y+6+Math.random()*(bh-10)]);x+=bw;}
+ g.lineTo(w,h);g.fill();
+ g.strokeStyle='#04060d';g.lineWidth=2;for(let px=120;px<w;px+=330){g.fillRect(px,base-70,3,70);g.fillRect(px-8,base-64,19,2);}
+ g.lineWidth=.8;g.beginPath();for(let px=120;px<w-330;px+=330){g.moveTo(px,base-63);g.quadraticCurveTo(px+165,base-52,px+330,base-63);}g.stroke();
+ lit.forEach(([lx,ly])=>{g.fillStyle=Math.random()<.7?'rgba(255,196,120,.85)':'rgba(190,220,255,.7)';g.fillRect(lx,ly,3+Math.random()*3,2+Math.random()*2);});
+ });
 TAG='窓の外';plane(100,24,basic({map:skyTex,fog:false}),17,3,-18,-Math.PI/2);
 plane(16,100,basic({color:0x070a12,fog:false}),9,-4,-18,0,-Math.PI/2);
-const moonMat=basic({color:0xfff4d6,fog:false}),glowMat=basic({color:0xfff4d6,transparent:true,opacity:.12,fog:false});
-const moon=plane(1.1,1.1,moonMat,16.5,5.2,-15,-Math.PI/2);moon.geometry=new THREE.CircleGeometry(.9,40);
-const glow=plane(1,1,glowMat,16.6,5.2,-15,-Math.PI/2);glow.geometry=new THREE.CircleGeometry(2.2,40);
+const moonTex=tex(256,256,(g,w,h)=>{const c=w/2,r=w*.46;g.save();g.beginPath();g.arc(c,c,r,0,7);g.clip();
+ const b=g.createRadialGradient(c-r*.15,c-r*.2,r*.1,c,c,r);b.addColorStop(0,'#fbf6e8');b.addColorStop(.75,'#e9e1cc');b.addColorStop(1,'#bdb39d');g.fillStyle=b;g.fillRect(0,0,w,h);
+ [[.38,.36,.2],[.55,.42,.16],[.47,.58,.14],[.62,.62,.11],[.33,.55,.09],[.7,.33,.08]].forEach(([mx,my,mr])=>{const m=g.createRadialGradient(mx*w,my*h,0,mx*w,my*h,mr*w);m.addColorStop(0,'rgba(120,124,135,.55)');m.addColorStop(.7,'rgba(130,132,140,.35)');m.addColorStop(1,'rgba(140,140,145,0)');g.fillStyle=m;g.fillRect(0,0,w,h);});
+ for(let k=0;k<70;k++){const x=c+(Math.random()-.5)*2*r,y=c+(Math.random()-.5)*2*r,cr=1+Math.random()*Math.random()*7;g.fillStyle='rgba(90,90,95,.18)';g.beginPath();g.arc(x,y,cr,0,7);g.fill();g.fillStyle='rgba(255,255,250,.18)';g.beginPath();g.arc(x-cr*.3,y-cr*.3,cr*.6,0,7);g.fill();}
+ const ld=g.createRadialGradient(c,c,r*.55,c,c,r);ld.addColorStop(0,'rgba(0,0,0,0)');ld.addColorStop(1,'rgba(40,30,20,.35)');g.fillStyle=ld;g.fillRect(0,0,w,h);g.restore();
+ const e=g.createRadialGradient(c,c,r-2,c,c,r+3);e.addColorStop(0,'rgba(0,0,0,0)');e.addColorStop(1,'rgba(0,0,0,0)');});
+const glowTex=tex(256,256,(g,w,h)=>{const c=w/2,gr=g.createRadialGradient(c,c,0,c,c,c);gr.addColorStop(0,'rgba(255,255,255,.9)');gr.addColorStop(.12,'rgba(255,255,255,.55)');gr.addColorStop(.3,'rgba(255,255,255,.16)');gr.addColorStop(.6,'rgba(255,255,255,.04)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,w,h);});
+const cloudTex=tex(1024,256,(g,w,h)=>{g.clearRect(0,0,w,h);const cx=[120,420,700,930];for(let k=0;k<70;k++){const x=cx[k%4]+(Math.random()-.5)*220,y=h*.3+Math.random()*h*.45,rx=30+Math.random()*90,ry=5+Math.random()*14;for(const dx of[-w,0,w]){const cg=g.createRadialGradient(x+dx,y,0,x+dx,y,rx);cg.addColorStop(0,'rgba(150,165,200,.10)');cg.addColorStop(1,'rgba(150,165,200,0)');g.fillStyle=cg;g.save();g.translate(x+dx,y);g.scale(1,ry/rx);g.translate(-(x+dx),-y);g.beginPath();g.arc(x+dx,y,rx,0,7);g.fill();g.restore();}}});
+cloudTex.wrapS=THREE.RepeatWrapping;
+const moonMat=basic({map:moonTex,color:0xffffff,transparent:true,fog:false}),glowMat=basic({map:glowTex,color:0xfff1d0,transparent:true,opacity:.55,fog:false,depthWrite:false,blending:THREE.AdditiveBlending});
+const glow=plane(7,7,glowMat,16.65,5.2,-15,-Math.PI/2);
+const moon=plane(1.5,1.5,moonMat,16.5,5.2,-15,-Math.PI/2);
+const clouds=plane(40,10,basic({map:cloudTex,transparent:true,opacity:.9,fog:false,depthWrite:false}),16.3,4.6,-15,-Math.PI/2);
 const figure=new THREE.Group();figure.position.set(3.4,0,-25);scene.add(figure);
 const blk=basic({color:0x000000});
 const fb=new THREE.Mesh(new THREE.CylinderGeometry(.16,.2,1.15,12),blk);fb.position.y=1.25;figure.add(fb);
@@ -460,13 +484,16 @@ new THREE.GLTFLoader(lman).load('corridor.json',gl=>{
   tag(c,NAME2CAT[c.name]||'壁');
  }
  scene.add(gl.scene);
- loadProps();
+ loadProps();loadTripo();
  if(proto){proto.traverse(o=>{if(o.isMesh)o.material=matFor(o.material.name,false);});
   for(const z in doors){const d=proto.clone();d.position.set(0,0,0);doors[z].add(d);tag(doors[z],'教室の扉');}}
 });
 
 /* ---------- Poly Haven (CC0) props: decoys for the memo system ---------- */
 const PROPS=[['SchoolDesk_01',-1.22,-21.75,Math.PI/2,'机と椅子'],['SchoolChair_01',-1.25,-22.65,Math.PI/2,'机と椅子'],['WetFloorSign_01',.95,-22.75,-.35,'看板']];
+function loadTripo(){const L=new THREE.GLTFLoader();
+ L.load('m/uwabaki.glb',g=>{const o=g.scene;o.scale.setScalar(.24);o.rotation.y=Math.PI/2;o.traverse(m=>{if(m.isMesh){m.userData.cat='床';if(m.material.map)m.material.map.anisotropy=8;}});[...shoes.children].forEach(c=>c.visible=false);shoes.add(o);},undefined,()=>{});
+ L.load('m/figure.glb',g=>{const o=g.scene;o.rotation.y=-Math.PI/2;o.traverse(m=>{if(m.isMesh){m.material=blk;m.userData.cat='窓の外';}});fb.visible=fh.visible=false;figure.add(o);},undefined,()=>{});}
 function loadProps(){const L=new THREE.GLTFLoader();PROPS.forEach(([n,x,z,ry,cat])=>L.load('m/'+n+'.json',g=>{const o=g.scene;o.position.set(x,0,z);o.rotation.y=ry;o.traverse(m=>{if(m.isMesh&&m.material.map)m.material.map.anisotropy=8;});tag(o,cat);scene.add(o);},undefined,()=>{}));}
 
 /* ---------- anomalies ---------- */
@@ -516,7 +543,7 @@ function apply(a){
  doors[-20].position.z=id==='door'?-19.15:-20;
  eyes.visible=true;
  signs[1].mat.map=id==='sign'?badSign:signs[1].norm;signs[1].mat.needsUpdate=true;
- const mc=id==='moon'?0xff3326:0xfff4d6;moonMat.color.setHex(mc);glowMat.color.setHex(mc);glowMat.opacity=id==='moon'?.22:.12;
+ moonMat.color.setHex(id==='moon'?0xff4a36:0xffffff);glowMat.color.setHex(id==='moon'?0xff3a26:0xfff1d0);glowMat.opacity=id==='moon'?.8:.55;
  figure.visible=id==='figure';
  water.forEach(w=>w.visible=id==='water');
  flickLamp.material=lampOff;flickLight.intensity=0;
@@ -771,7 +798,7 @@ cv.addEventListener('touchend',tend);cv.addEventListener('touchcancel',tend);
 const prox=z0=>Math.pow(Math.max(0,1-Math.abs(pos.z-z0)/16),2);
 let last=performance.now();
 function frame(now){
- const dt=Math.min(.05,(now-last)/1000);last=now;t+=dt;
+ const dt=Math.min(.05,(now-last)/1000);last=now;t+=dt;cloudTex.offset.x=(t*.004)%1;
  if(!paused){
   lapT+=dt;runTime+=dt;
   // ordinary night noises that are NOT anomalies
@@ -839,6 +866,7 @@ applyLang();setGo();
 $('#langBtn').onclick=()=>{lang=lang==='en'?'ja':'en';try{localStorage.setItem('shukuchoku-lang',lang);}catch(e){}applyLang();setGo();setWriteLabel();hud();setMemo(memo);renderRec();};
 apply(null);hud();renderRec();applySet();
 cam.position.set(0,1.55,-.8);
+if(new URLSearchParams(location.search).get('dbg'))window.__sk={apply,AN,pos,cam,scene,set:(x,z,y,p)=>{pos.x=x;pos.z=z;yaw=y;pitch=p;},unpause:()=>{paused=false;}};
 requestAnimationFrame(frame);
 }
 </script>
