@@ -396,7 +396,8 @@ function makeRig(gl,pick,scale){const root=THREE.SkeletonUtils.clone(gl.scene);c
  return {root,mats,mixer,acts,cur:null};}
 function makeStudentG(col,name,ci){const girl=ci%2===0;const r=makeRig(CH.stu,girl?'girl':'boy',.9);
  const g=new THREE.Group();g.userData.avatar=1;const inner=new THREE.Group();g.add(inner);inner.add(r.root);let lensM=null;
- r.mats.forEach(m=>{const n=(m.name||'').replace(/\.\d+$/,'');if(n==='scarf')m.color.set(col);if(n==='hair')m.color.setHex([0x0c0c0f,0x2b1b11,0x121216,0x3b2815][ci%4]);if(n==='skin')m.color.setHex([0xe4cdb4,0xd8be9f,0xcaa98a][ci%3]);if(n==='lens')lensM=m;});
+ r.mats.forEach(m=>{const n=(m.name||'').replace(/\.\d+$/,'');if(n==='scarf')m.color.set(col);
+  if(/_body$/.test(n)&&m.map){const tc=new THREE.Color(col).convertSRGBToLinear();m.onBeforeCompile=sh=>{sh.uniforms.uTint={value:tc};sh.fragmentShader='uniform vec3 uTint;float tRed=0.;\n'+sh.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n{vec3 c=diffuseColor.rgb;tRed=smoothstep(.06,.18,c.r-max(c.g,c.b))*step(max(c.g,c.b)*3.2,c.r);float lum=dot(c,vec3(.6,.3,.1));diffuseColor.rgb=mix(c,uTint*(.15+lum*1.6),tRed);}').replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=uTint*tRed*.22;');};m.customProgramCacheKey=()=>'tint'+col;}if(n==='hair')m.color.setHex([0x0c0c0f,0x2b1b11,0x121216,0x3b2815][ci%4]);if(n==='skin')m.color.setHex([0xe4cdb4,0xd8be9f,0xcaa98a][ci%3]);if(n==='lens')lensM=m;});
  const sp=nameSprite(name,col);sp.position.y=1.98;g.add(sp);scene.add(g);
  return {g,inner,label:sp,rig:r,lensM,head:new THREE.Object3D(),ph:0};}
 function makeOniG(){const r=makeRig(CH.oni,null,1.25);const g=new THREE.Group();g.userData.avatar=1;const inner=new THREE.Group();g.add(inner);inner.add(r.root);
@@ -810,11 +811,11 @@ function applyLang(){document.documentElement.lang=lang;document.querySelectorAl
  `<p><b>逃げる側</b>：3分間、鬼から逃げ切る。<b>止まっているとき</b>に<b>身代わり</b>を出せる（Q）。出すと視点が身代わりに移り、操作できる。<b>切替（Tab・E）</b>で本体と行き来。手を離した身代わりは勝手に歩き回る。身代わりは最初2体、<b>お守り</b>を拾うと増える。</p>
   <p><b>居場所がバレるとき</b>：40秒ごとの<b>校内放送</b>／<b>走る</b>／お守りを拾う／身代わりを操作中、放っておいた本体の<b>くしゃみ</b>。机の下では<b>しゃがむ</b>と隠れやすい。ライトを消すと見つかりにくい。</p>
   <p><b>鬼</b>：足が速く、机を飛び越え、暗闇が見える。<b>千里眼</b>（近くの本体が壁越しに見える）、<b>金縛り</b>（前方の本体を止め、身代わりを消す）、<b>瞬歩</b>（一瞬で前へ）。身代わりをつかむと少しのあいだ動けない。</p>
-  <p class="small dim">クレジット：人物の骨組みとモーション Quaternius「Universal Animation Library」(CC0)、机・椅子・テクスチャ Poly Haven (CC0)。効果音はすべて自作。</p>`,
+  <p class="small dim">クレジット：人物の骨組みとモーション Quaternius「Universal Animation Library」(CC0)、鬼と生徒の3Dモデル Tripo AIで生成、机・椅子・テクスチャ Poly Haven (CC0)。効果音はすべて自作。</p>`,
  `<p><b>Hiders</b>: survive for 3 minutes. While <b>standing still</b> you can make a <b>decoy</b> (Q). You then control it. <b>Switch (Tab / E)</b> between your body and decoys. Decoys you let go of wander on their own. You start with 2; <b>charms</b> give more.</p>
   <p><b>You are revealed by</b>: the <b>announcement</b> every 40 s, <b>running</b>, picking up charms, and your idle body <b>sneezing</b> while you control a decoy. <b>Crouch</b> under desks to hide. Lights off = harder to spot.</p>
   <p><b>The demon</b> is fast, vaults desks and sees in the dark. Powers: <b>Sense</b> (nearby bodies through walls), <b>Paralyse</b> (freezes bodies ahead and destroys decoys), <b>Dash</b>. Grabbing a decoy stuns it briefly.</p>
-  <p class="small dim">Credits: character rig and animations by Quaternius, Universal Animation Library (CC0); desks, chairs and textures from Poly Haven (CC0). All sound effects are original.</p>`);
+  <p class="small dim">Credits: character rig and animations by Quaternius, Universal Animation Library (CC0); demon and student 3D models generated with Tripo AI; desks, chairs and textures from Poly Haven (CC0). All sound effects are original.</p>`);
  if(!loaded)$('#loadMsg').textContent=TR('校舎を読み込み中…','Loading the school…');}
 
 /* ================= input ================= */
