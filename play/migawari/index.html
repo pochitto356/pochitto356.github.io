@@ -444,13 +444,18 @@ function makeStudentG(col,name,ci){const girl=ci%2===0;const r=makeRig(CH.stu,gi
  return {g,inner,label:sp,rig:r,lensM,head:new THREE.Object3D(),ph:0};}
 function makeOniG(){const r=makeRig(CH.oni,null,1.25);const g=new THREE.Group();g.userData.avatar=1;const inner=new THREE.Group();g.add(inner);inner.add(r.root);
  const glow=new THREE.PointLight(0xff2a1a,.75,5.5);glow.position.set(0,2.1,-.4);g.add(glow);scene.add(g);return {g,inner,head:new THREE.Object3D(),oni:1,glow,rig:r,ph:0};}
+const CLIPV={stu:{Walk_Loop:.9,Jog_Fwd_Loop:2.3,Sprint_Loop:2.9,Crouch_Fwd_Loop:.7},oni:{Walk_Loop:1.25,Jog_Fwd_Loop:3.2,Sprint_Loop:4.05}};
 function animRig(e,spd,dt){const r=e.rig;e.spd=(e.spd||0)+(spd-(e.spd||0))*Math.min(1,dt*6);const v=e.spd;let a;
  if(e.once&&e.onceT>0){e.onceT-=dt;a=e.once;}else{e.once=null;
-  if(e.oni)a=v>2.8?'Sprint_Loop':v>1.5?'Jog_Fwd_Loop':v>.2?'Walk_Loop':'Idle_Loop';
-  else a=e.cr?(v>.25?'Crouch_Fwd_Loop':'Crouch_Idle_Loop'):v>3.1?'Sprint_Loop':v>1.9?'Jog_Fwd_Loop':v>.2?'Walk_Loop':(e.fl?'Idle_Torch_Loop':'Idle_Loop');}
+  if(e.oni)a=v>3.6?'Sprint_Loop':v>1.9?'Jog_Fwd_Loop':v>.2?'Walk_Loop':'Idle_Loop';
+  else a=e.cr?(v>.25?'Crouch_Fwd_Loop':'Crouch_Idle_Loop'):v>3.2?'Sprint_Loop':v>1.35?'Jog_Fwd_Loop':v>.2?'Walk_Loop':(e.fl?'Idle_Torch_Loop':'Idle_Loop');}
  if(!r.acts[a])a='Idle_Loop';
  if(a!==r.cur){const n=r.acts[a];n.reset();n.setLoop(/_Loop$/.test(a)?THREE.LoopRepeat:THREE.LoopOnce);n.clampWhenFinished=true;n.fadeIn(.18).play();if(r.cur&&r.acts[r.cur])r.acts[r.cur].fadeOut(.18);r.cur=a;}
- r.acts[a].timeScale=e.frz?0:a==='Walk_Loop'?clamp(v/(e.oni?1.1:1.35),.5,1.7):a==='Crouch_Fwd_Loop'?clamp(v/1.0,.6,1.6):1;
+ // play each loop at the speed its feet actually cover (measured from the clips), so steps match movement
+ const ref=CLIPV[e.oni?'oni':'stu'][a];r.acts[a].timeScale=e.frz?0:ref?clamp(v/ref,.55,1.7):1;
+ // lean into the run, and a little sway for the demon
+ const lean=e.frz||e.cr?0:-clamp((v-1)/3,0,1)*(e.oni?.16:.13);e.inner.rotation.x+=(lean-e.inner.rotation.x)*Math.min(1,dt*6);
+ if(e.oni){e.gp=(e.gp||0)+dt*(r.acts[a].timeScale||1)*Math.PI*2/(r.acts[a].getClip().duration/2);e.inner.rotation.z=Math.sin(e.gp*.5)*.05*clamp(v/2,0,1);}
  r.mixer.update(dt);}
 function playOnce(e,name,dur){if(e&&e.rig){e.once=name;e.onceT=dur;}}
 function makeStudent(col,name,ci){if(CH.stu)return makeStudentG(col,name,ci||0);ci=ci||0;const g=new THREE.Group();g.userData.avatar=1;const girl=ci%2===0;
@@ -776,7 +781,7 @@ function botOni(id,b,p,dt){if(S.phase!=='hunt'||HS.stun>0){p.mv=0;return;}
    if(!b.path||b.pt>=b.path.length){const pool=NODES.filter(n=>n.z<1.5&&Math.hypot(n.x-p.x,n.z-p.z)>5);const n=pick(pool);b.path=findPath(p.x,p.z,n.x,n.z);b.pt=0;}}}
  if(b.ping)b.ping.t-=dt;if(b.mem)b.mem.t-=dt;
  const run=b.tgt&&(b.st===undefined?1:b.st)>0;b.st=clamp((b.st===undefined?1:b.st)+(run?-dt/4.5:dt/9),0,1);if(!b.tgt&&b.st<.35)b.st=Math.min(1,b.st+dt/9);
- followPath(p,(run?CFG.oniRun:CFG.oni*(b.tgt?1:.75))*DF.sp,dt,'oni',b);if(b.tgt){const ty=Math.atan2(-(b.tgt.x-p.x),-(b.tgt.z-p.z));p.yaw+=angD(ty,p.yaw)*Math.min(1,dt*8);}}
+ b.ogp=(b.ogp||0)+dt*Math.PI*2/(run?.67:.9);const tv=(run?CFG.oniRun:CFG.oni*(b.tgt?1:.75))*DF.sp;b.ov=(b.ov==null||isNaN(b.ov)?tv:b.ov)+(tv-(b.ov==null||isNaN(b.ov)?tv:b.ov))*Math.min(1,dt*3);followPath(p,b.ov*(1+.18*Math.sin(b.ogp)),dt,'oni',b);if(b.tgt){const ty=Math.atan2(-(b.tgt.x-p.x),-(b.tgt.z-p.z));p.yaw+=angD(ty,p.yaw)*Math.min(1,dt*8);}}
 function botHearPing(pts,k){const b=BS[S.oni];if(!b||!pts.length)return;const p=HS.pos[S.oni];let best=null,bd=1e9;for(const q of pts){const d=Math.hypot(q[0]-p.x,q[1]-p.z);if(d<bd){bd=d;best=q;}}if(best){b.ping={x:best[0],z:best[1],t:12};b.pingGo=0;}}
 
 /* ================= client ================= */
@@ -998,7 +1003,10 @@ function frame(now){HANDS.visible=false;const dt=Math.min(.05,(now-last)/1000);l
   const sprint=want&&LC.stam>0;B.spr=sprint&&!LC.ctl&&!oni?1:0;
   const sp=oni?(sprint?CFG.oniRun:CFG.oni):c.cr?CFG.crawl:sprint?CFG.sprint:CFG.walk;
   const ox=c.x,oz=c.z;
-  if(canMove){const sn=Math.sin(c.yaw),cs=Math.cos(c.yaw);c.x+=(-sn*f+cs*s)*sp*dt;c.z+=(-cs*f-sn*s)*sp*dt;solve(c,oni?.3:.28,oni?'oni':(c.cr||c.y>.45)?'crouch':'run');}
+  if(!canMove){LC.vx=LC.vz=0;}
+  if(canMove){const sn=Math.sin(c.yaw),cs=Math.cos(c.yaw);LC.gp=(LC.gp||0)+dt*Math.PI*2/(sprint?.67:.9);const surge=oni&&l>.1?1+.16*Math.sin(LC.gp):1;
+   const tvx=(-sn*f+cs*s)*sp*surge,tvz=(-cs*f-sn*s)*sp*surge,acc=Math.min(1,dt*(oni?6:12));LC.vx=(LC.vx||0)+(tvx-(LC.vx||0))*acc;LC.vz=(LC.vz||0)+(tvz-(LC.vz||0))*acc;
+   c.x+=LC.vx*dt;c.z+=LC.vz*dt;solve(c,oni?.3:.28,oni?'oni':(c.cr||c.y>.45)?'crouch':'run');}
   if(!oni&&(c.y>0||c.vy>0)){c.vy-=CFG.grav*dt;c.y+=c.vy*dt;if(c.y<=0){c.y=0;c.vy=0;solve(c,.28,'run');stepSnd(master,.85,.85);}}
   const mv=c.y>0?0:Math.hypot(c.x-ox,c.z-oz);LC.moving=Math.hypot(c.x-ox,c.z-oz)/dt;if(LC.ctl)LC.still=0;else LC.still=mv<.002?LC.still+Math.max(dt,(now-(frame.pn||now))/1000):0;frame.pn=now;
   stepAcc+=mv;bob+=mv*(oni?3.5:5);if(stepAcc>(oni?.9:.68)){stepAcc=0;stepSnd(master,c.cr?.25:sprint?1:.7,oni?.75:1);}
