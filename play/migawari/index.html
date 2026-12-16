@@ -126,6 +126,7 @@ input[type=range]{width:100%;padding:0;accent-color:#7fe3ff}
   <p class="dim" style="margin:0 0 4px" data-t="深夜0時、校内放送があなたの名前を呼ぶ。止まって身代わりを置き、オヨビさんをだまして朝まで隠れきれ。|At midnight the PA calls your name. Stand still, leave a stand-in, fool The Caller and hide until morning.">深夜0時、校内放送があなたの名前を呼ぶ。止まって身代わりを置き、オヨビさんをだまして朝まで隠れきれ。</p>
   <div class="field"><label for="name" data-t="なまえ|Your name">なまえ</label><input id="name" maxlength="10" autocomplete="off"></div>
   <div class="row"><button class="btn main" id="solo" disabled data-t="ひとりで遊ぶ（CPUと）|Play solo (with CPUs)">ひとりで遊ぶ（CPUと）</button><button class="btn" id="mkRoom" disabled data-t="友達と遊ぶ部屋をつくる|Create a room for friends">友達と遊ぶ部屋をつくる</button></div>
+  <div class="row" style="margin-top:8px"><button class="btn" id="qmBtn" disabled data-t="クイックマッチ（だれかと遊ぶ）|Quick match (play with anyone)">クイックマッチ（だれかと遊ぶ）</button></div>
   <div class="field" style="margin-top:14px"><label for="code" data-t="招待された人は、部屋コードを入力|Invited? Enter the room code">招待された人は、部屋コードを入力</label>
    <div class="row"><input id="code" maxlength="4" autocomplete="off" placeholder="ABCD"><button class="btn" id="joinRoom" disabled data-t="部屋に入る|Join">部屋に入る</button></div></div>
   <div id="err" role="status" aria-live="polite"></div>
@@ -139,6 +140,7 @@ input[type=range]{width:100%;padding:0;accent-color:#7fe3ff}
   <div id="codeBox"><div class="dim small" data-t="部屋コード|Room code">部屋コード</div>
    <div class="row" style="justify-content:space-between"><div id="roomCode">----</div><button class="btn" id="copyLink" data-t="招待リンクをコピー|Copy invite link">招待リンクをコピー</button></div>
    <p class="small dim" style="margin:6px 0 0" data-t="コードかリンクを友達に送ってください。足りない人数はCPUで埋められます。|Send the code or link to friends. Fill empty seats with CPUs.">コードかリンクを友達に送ってください。</p></div>
+  <p id="qmNote" class="small" hidden style="margin:0 0 8px;color:#9fe8ff" data-t="クイックマッチの公開部屋です。だれかが入ってくるのを待つか、CPUを足してすぐ始められます。|This is a public quick-match room. Wait for others to join, or add CPUs and start now.">クイックマッチの公開部屋です。</p>
   <h2 id="soloHead" hidden style="font-family:'Klee One',serif;font-size:28px" data-t="ひとりで遊ぶ|Solo play">ひとりで遊ぶ</h2>
   <div class="plist" id="plist"></div>
   <div class="row" id="roleRow" style="margin-bottom:10px"><span class="small dim" data-t="鬼|Caller">鬼</span>
@@ -379,7 +381,7 @@ if(!QS.get('nobake')){const lmT=new THREE.TextureLoader(lman).load('lm.jpg');lmT
   scene.add(gl.scene);BAKEABLE.forEach(m=>m.visible=false);BAKED=true;applyNV();});}
 const LMI=+(QS.get('lmi')||2.2);
 lman.onProgress=(u,a,b)=>{if(!loaded)$('#loadMsg').textContent=TR('校舎を読み込み中…','Loading the school…')+` ${a}/${b}`;};
-lman.onLoad=()=>{if(loaded)return;loaded=true;$('#loadMsg').textContent='';['#solo','#mkRoom','#joinRoom'].forEach(s=>$(s).disabled=false);if(QS.get('r'))$('#code').value=QS.get('r').toUpperCase();};
+lman.onLoad=()=>{if(loaded)return;loaded=true;$('#loadMsg').textContent='';['#solo','#mkRoom','#joinRoom','#qmBtn'].forEach(s=>$(s).disabled=false);if(QS.get('r'))$('#code').value=QS.get('r').toUpperCase();};
 lman.onError=()=>{};
 
 /* ---------- collision & sight ---------- */
@@ -594,10 +596,10 @@ try{$('#name').value=localStorage.getItem('migawari-name')||'';}catch(e){}
 function send(m){if(S.host)hostRecv(m,'H');else if(hostConn&&hostConn.open)try{hostConn.send(m);}catch(e){}}
 function bcast(m){for(const id in conns)if(conns[id].open)try{conns[id].send(m);}catch(e){}clientRecv(m);}
 function sendTo(id,m){if(id==='H')clientRecv(m);else if(conns[id]&&conns[id].open)try{conns[id].send(m);}catch(e){}}
-function createRoom(){initAudio();err('');const name=myName();$('#mkRoom').disabled=true;const code=genCode();
+function createRoom(forced,onTaken){initAudio();err('');const name=myName();$('#mkRoom').disabled=true;const code=typeof forced==='string'?forced:genCode();
  peer=new Peer(PREFIX+code.toLowerCase(),peerOpts());
  peer.on('open',()=>{S.host=true;S.code=code;S.me='H';S.players={H:{name,ci:0,alive:true}};toLobby();});
- peer.on('error',e=>{if(e.type==='unavailable-id'){peer.destroy();createRoom();return;}if(S.phase==='title'){err(TR('部屋をつくれませんでした（通信エラー）。「ひとりで遊ぶ」は通信なしで遊べます。','Could not create a room (network error). Solo play works offline.'));$('#mkRoom').disabled=false;}});
+ peer.on('error',e=>{if(e.type==='unavailable-id'){peer.destroy();if(onTaken)onTaken();else createRoom();return;}if(S.phase==='title'){err(TR('部屋をつくれませんでした（通信エラー）。「ひとりで遊ぶ」は通信なしで遊べます。','Could not create a room (network error). Solo play works offline.'));$('#mkRoom').disabled=false;}});
  peer.on('connection',c=>{c.on('data',d=>{if(d&&d.t==='hello')hostHello(c,d);else if(c.uid)hostRecv(d,c.uid);});c.on('close',()=>hostDrop(c));c.on('error',()=>hostDrop(c));});
  peer.on('disconnected',()=>{try{peer.reconnect();}catch(e){}});}
 function joinRoom(){initAudio();err('');const code=($('#code').value||'').trim().toUpperCase();if(code.length!==4){err(TR('4文字の部屋コードを入れてください','Enter the 4-letter room code'));return;}
@@ -609,7 +611,23 @@ function joinRoom(){initAudio();err('');const code=($('#code').value||'').trim()
   hostConn.on('data',clientRecv);
   hostConn.on('close',()=>{if(S.phase!=='title')lost(TR('ホストとの接続が切れました。','The connection to the host was lost.'));});});
  peer.on('error',e=>{err(e.type==='peer-unavailable'?TR('その部屋は見つかりませんでした。','That room was not found.'):TR('通信エラーが起きました。','A network error occurred.'));$('#joinRoom').disabled=false;});}
-function lost(msg){S.phase='title';showLayer('title');hudOff();err(msg);for(const k in ENT)dropEnt(k);try{peer&&peer.destroy();}catch(e){}peer=null;['#solo','#mkRoom','#joinRoom'].forEach(s=>$(s).disabled=!loaded);}
+// Quick match: public rooms use the fixed codes QM01..QM12. Join the first open lobby, or host the first free slot.
+const QM_N=12,qmCode=n=>'QM'+String(n).padStart(2,'0');
+function quickMatch(){initAudio();err(TR('あいている部屋をさがしています…','Looking for an open room…'));const name=myName();['#solo','#mkRoom','#joinRoom','#qmBtn'].forEach(s=>$(s).disabled=true);
+ peer=new Peer(undefined,peerOpts());let n=0,done=false,to=null;const free=[];
+ const fail=()=>{err(TR('クイックマッチに失敗しました（通信エラー）。もう一度お試しください。','Quick match failed (network error). Please try again.'));['#solo','#mkRoom','#joinRoom','#qmBtn'].forEach(s=>$(s).disabled=false);};
+ const hostFree=()=>{done=true;clearTimeout(to);try{peer.destroy();}catch(e){}peer=null;let i=0;
+  free.sort((a,b)=>a-b);const next=()=>{if(i>=free.length){err(TR('いま公開部屋がいっぱいです。少し待ってからお試しください。','All public rooms are busy. Please try again shortly.'));['#solo','#mkRoom','#joinRoom','#qmBtn'].forEach(s=>$(s).disabled=false);return;}
+   createRoom(qmCode(free[i++]),next);};next();};
+ const tryNext=()=>{clearTimeout(to);if(done)return;if(hostConn){try{hostConn.close();}catch(e){}hostConn=null;}
+  n++;if(n>QM_N){hostFree();return;}const code=qmCode(n);const c=peer.connect(PREFIX+code.toLowerCase(),{reliable:true});hostConn=c;c._n=n;
+  to=setTimeout(()=>{if(hostConn===c)tryNext();},7000);
+  c.on('open',()=>{if(hostConn!==c)return;clearTimeout(to);to=setTimeout(()=>{if(hostConn===c)tryNext();},4000);try{c.send({t:'hello',name});}catch(e){}});
+  c.on('data',d=>{if(hostConn!==c)return;if(d&&d.t==='deny'){tryNext();return;}if(d&&d.t==='welcome'){done=true;clearTimeout(to);S.code=code;
+    c.on('close',()=>{if(S.phase!=='title')lost(TR('ホストとの接続が切れました。','The connection to the host was lost.'));});}clientRecv(d);});};
+ peer.on('open',tryNext);
+ peer.on('error',e=>{if(done)return;if(e.type==='peer-unavailable'){const m=String(e.message||'').match(/qm(\d\d)/i),en=m?+m[1]:(hostConn&&hostConn._n);if(!free.includes(en))free.push(en);if(hostConn&&hostConn._n===en)tryNext();return;}if(!hostConn||n===0){done=true;fail();}});}
+function lost(msg){S.phase='title';showLayer('title');hudOff();err(msg);for(const k in ENT)dropEnt(k);try{peer&&peer.destroy();}catch(e){}peer=null;['#solo','#mkRoom','#joinRoom','#qmBtn'].forEach(s=>$(s).disabled=!loaded);}
 
 /* ================= host ================= */
 const HS={pos:{},dec:{},items:[],ch:{},cd:{},frz:{},frzImm:{},frzW:null,stun:0,castT:0,soon:false,sneeze:{},runT:{},nextId:1,nextDid:1,nextItem:1,timer:0,snapT:0,last:{},caught:[],decUsed:{}};
@@ -840,7 +858,7 @@ function toLobby(){S.phase='lobby';showLayer('lobby');hudOff();$('#blind').class
 function renderLobby(){const ids=Object.keys(S.players);
  $('#plist').innerHTML=ids.map(id=>{const p=S.players[id];return `<div class="pl"><span class="dot" style="background:${COLORS[p.ci%COLORS.length]}"></span><span class="nm">${esc(p.name)}</span>${p.bot?'<span class="tag">CPU</span>':''}${id==='H'&&!S.solo?`<span class="tag">${TR('ホスト','Host')}</span>`:''}${id===S.me?`<span class="tag">${TR('あなた','You')}</span>`:''}</div>`;}).join('');
  $('#startBtn').hidden=!S.host;$('#startBtn').disabled=ids.length<2;$('#addBot').hidden=!S.host||ids.length>=CFG.maxP;$('#rmBot').hidden=!S.host||!ids.some(k=>S.players[k].bot);
- $('#codeBox').hidden=!!S.solo;$('#soloHead').hidden=!S.solo;$('#roleRow').hidden=!S.host;$('#diffRow').hidden=!S.host||!ids.some(k=>S.players[k].bot);
+ $('#codeBox').hidden=!!S.solo;{const pub=/^QM/.test(S.code||'');$('#qmNote').hidden=!pub;$('#copyLink').hidden=pub;}$('#soloHead').hidden=!S.solo;$('#roleRow').hidden=!S.host;$('#diffRow').hidden=!S.host||!ids.some(k=>S.players[k].bot);
  document.querySelectorAll('[data-diff]').forEach(b=>b.classList.toggle('main',b.dataset.diff===S.diff));
  document.querySelectorAll('[data-oni]').forEach(b=>b.classList.toggle('main',b.dataset.oni===S.oniPick));
  $('#lobbyNote').textContent=S.host?(ids.length<2?TR('CPUを足してください','Add a CPU'):TR(`${ids.length}人（4〜6人がおすすめ）`,`${ids.length} players (4–6 recommended)`)):TR('ホストが始めるのを待っています…','Waiting for the host…');}
@@ -941,7 +959,7 @@ cv.addEventListener('touchend',tend);cv.addEventListener('touchcancel',tend);
 
 /* ================= buttons ================= */
 function startSolo(){initAudio();err('');const name=myName();S.host=true;S.solo=true;S.code='SOLO';S.me='H';S.players={H:{name,ci:0,alive:true}};S.oniPick='rand';toLobby();for(let i=0;i<5;i++)addBot();}
-$('#solo').onclick=startSolo;$('#mkRoom').onclick=createRoom;$('#joinRoom').onclick=joinRoom;$('#code').addEventListener('keydown',e=>{if(e.key==='Enter')joinRoom();});
+$('#solo').onclick=startSolo;$('#qmBtn').onclick=quickMatch;$('#mkRoom').onclick=createRoom;$('#joinRoom').onclick=joinRoom;$('#code').addEventListener('keydown',e=>{if(e.key==='Enter')joinRoom();});
 $('#addBot').onclick=addBot;$('#rmBot').onclick=rmBot;$('#startBtn').onclick=()=>send({t:'start'});$('#again').onclick=()=>send({t:'again'});
 document.querySelectorAll('[data-oni]').forEach(b=>b.onclick=()=>send({t:'oniPick',v:b.dataset.oni}));
 $('#leave').onclick=()=>{try{peer&&peer.destroy();}catch(e){}location.href=location.pathname+(PSRV?'?ps='+PSRV:'');};
