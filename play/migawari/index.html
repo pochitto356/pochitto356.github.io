@@ -247,12 +247,15 @@ const M={low:pbr('wall_low','#ffffff',.9),up:pbr('wall_up','#d9d4c5',1),floor:pb
  glass:new THREE.MeshStandardMaterial({color:0x9fb4c8,transparent:true,opacity:.12,roughness:.1,depthWrite:false,side:THREE.DoubleSide}),
  board:std({color:0x1f3a2c,roughness:.95}),dark:std({color:0x1c1d22}),red:std({color:0xb3201c,roughness:.6})};
 
+for(const k in M)M[k].name=k;
 /* ================= map (also the collision / sight / path data) ================= */
 // k: w=wall, win=window wall (blocks movement, not sight), hi=tall furniture, lo=desk-height (blocks standing runners only), door=staff-room door
 const COL=[];let doorOpen=false;
 function uvBox(g,w,h,d,t){const uv=g.attributes.uv,dims=[[d,h],[d,h],[w,d],[w,d],[w,h],[w,h]];for(let f=0;f<6;f++)for(let i=0;i<4;i++){const k=f*4+i;uv.setXY(k,uv.getX(k)*dims[f][0]/t,uv.getY(k)*dims[f][1]/t);}uv.needsUpdate=true;}
-function mbox(w,h,d,mat,x,y,z,t){const g=new THREE.BoxGeometry(w,h,d);if(t)uvBox(g,w,h,d,t);const m=new THREE.Mesh(g,mat);m.position.set(x,y,z);scene.add(m);return m;}
-function plane(w,h,mat,x,y,z,ry,rx,t){const g=new THREE.PlaneGeometry(w,h);if(t){const uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*w/t,uv.getY(i)*h/t);}const m=new THREE.Mesh(g,mat);m.position.set(x,y,z);m.rotation.set(rx||0,ry||0,0,'YXZ');scene.add(m);return m;}
+const BAKEABLE=[],OCC=[];
+const canBake=m=>m&&!Array.isArray(m)&&m.name&&M[m.name]===m&&m!==M.glass;
+function mbox(w,h,d,mat,x,y,z,t){const g=new THREE.BoxGeometry(w,h,d);if(t)uvBox(g,w,h,d,t);const m=new THREE.Mesh(g,mat);m.position.set(x,y,z);scene.add(m);if(canBake(mat))BAKEABLE.push(m);return m;}
+function plane(w,h,mat,x,y,z,ry,rx,t){const g=new THREE.PlaneGeometry(w,h);if(t){const uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*w/t,uv.getY(i)*h/t);}const m=new THREE.Mesh(g,mat);m.position.set(x,y,z);m.rotation.set(rx||0,ry||0,0,'YXZ');scene.add(m);if(canBake(mat))BAKEABLE.push(m);return m;}
 function piece(x1,z1,x2,z2,style){const w=x2-x1,d=z2-z1,cx=(x1+x2)/2,cz=(z1+z2)/2;
  COL.push({x1,z1,x2,z2,k:style==='win'?'win':'w'});
  if(style==='rail'){mbox(w,1.1,d,M.conc,cx,.55,cz,1.5);return;}
@@ -286,7 +289,7 @@ wallX(2,-12,1.6,[[-.6,.6]],'wall');
 wallZ(-12,-1,2,[],'wall');wallZ(-12,-36,-32,[],'wall');wallZ(-12,-32,-1,[],'rail');
 // staff room (the demon starts here)
 wallX(6,-3,1.6,[],'wall');wallZ(-3,2,6,[],'wall');wallZ(1.6,2,6,[],'wall');
-const staffDoor=mbox(1.2,2.1,.08,M.wood,0,1.05,2);COL.push({x1:-.6,z1:1.9,x2:.6,z2:2.1,k:'door'});
+const staffDoor=mbox(1.2,2.1,.08,M.wood,0,1.05,2);BAKEABLE.pop();COL.push({x1:-.6,z1:1.9,x2:.6,z2:2.1,k:'door'});
 // classrooms
 {const cH=[],bH=[];ROOMS.forEach(T=>{const r=RD(T);cH.push([r.zf-.6,r.zf+.6],[r.zb-.6,r.zb+.6]);bH.push([r.zm-.6,r.zm+.6]);});
  const cz=cH.map(h=>[h[0],h[1]]);wallZ(-1.6,-32,-1,cz,'wall');wallZ(-9.6,-32,-1,bH,'win');}
@@ -311,7 +314,7 @@ ROOMS.forEach((T,ri)=>{
 // north hall: shoe lockers; stair hall: stairs + wall; corridor props
 solid(-10.6,1.5,-3.2,1.9,'hi',M.locker,1.6);
 solid(-8.2,-.25,-5.2,.3,'hi',M.locker,1.5);
-{const st=new THREE.Group();scene.add(st);for(let i=0;i<9;i++){const m=new THREE.Mesh(new THREE.BoxGeometry(3,.18,.3),M.conc);m.position.set(-4.6,.09+i*.18,-35.6+0);m.scale.y=1+i;m.position.y=(.18*(1+i))/2;m.position.z=-35.85+0;m.position.x=-4.6;m.position.z=-34.6-i*.15;st.add(m);}
+{const st=new THREE.Group();scene.add(st);for(let i=0;i<9;i++){const m=new THREE.Mesh(new THREE.BoxGeometry(3,.18,.3),M.conc);m.position.set(-4.6,.09+i*.18,-35.6+0);m.scale.y=1+i;m.position.y=(.18*(1+i))/2;m.position.z=-35.85+0;m.position.x=-4.6;m.position.z=-34.6-i*.15;st.add(m);BAKEABLE.push(m);}
  COL.push({x1:-6.1,z1:-36,x2:-3.1,z2:-34.4,k:'hi'});}
 solid(-9.4,-34.8,-8.4,-33.2,'hi',M.tile,2.2);
 solid(1.25,-17.4,1.6,-16.6,'hi',M.red,1.4);
@@ -330,8 +333,16 @@ const staffLamp=new THREE.PointLight(0xffc98a,.8,5);staffLamp.position.set(-.5,2
  const moon=new THREE.Mesh(new THREE.CircleGeometry(2.2,40),basic({color:0xfff4d6,fog:false}));moon.position.set(-60,26,-30);moon.lookAt(0,1,-17);scene.add(moon);}
 // school desks (Poly Haven, CC0)
 const DESK_RY=QS.get('dry')?+QS.get('dry'):-Math.PI/2;
-new THREE.GLTFLoader(lman).load(A+'m/SchoolDesk_01.json',g=>{DESKS.forEach(([x,z])=>{const o=g.scene.clone();o.position.set(x,0,z);o.rotation.y=DESK_RY;scene.add(o);});});
-new THREE.GLTFLoader(lman).load(A+'m/SchoolChair_01.json',g=>{DESKS.forEach(([x,z],i)=>{const o=g.scene.clone();o.position.set(x+(Math.random()-.5)*.08,0,z-.52+(Math.random()-.5)*.1);o.rotation.y=DESK_RY+(Math.random()-.5)*.3;scene.add(o);});});
+new THREE.GLTFLoader(lman).load(A+'m/SchoolDesk_01.json',g=>{DESKS.forEach(([x,z])=>{const o=g.scene.clone();o.position.set(x,0,z);o.rotation.y=DESK_RY;scene.add(o);OCC.push(o);});});
+new THREE.GLTFLoader(lman).load(A+'m/SchoolChair_01.json',g=>{DESKS.forEach(([x,z],i)=>{const o=g.scene.clone();o.position.set(x+(Math.random()-.5)*.08,0,z-.52+(Math.random()-.5)*.1);o.rotation.y=DESK_RY+(Math.random()-.5)*.3;scene.add(o);OCC.push(o);});});
+// baked lighting (made in Blender from this same map): replaces the hand-built walls with lit copies
+let BAKED=false;
+if(!QS.get('nobake')){const lmT=new THREE.TextureLoader(lman).load('lm.jpg');lmT.flipY=false;lmT.encoding=THREE.sRGBEncoding;
+ new THREE.GLTFLoader(lman).load('map.glb',gl=>{const mc={};
+  gl.scene.traverse(o=>{if(!o.isMesh)return;const nm=(o.material&&o.material.name||'').replace(/\.\d+$/,'');const base=M[nm];if(!base){o.visible=false;return;}
+   if(!mc[nm]){const m=base.clone();m.lightMap=lmT;m.lightMapIntensity=LMI;mc[nm]=m;}o.material=mc[nm];});
+  scene.add(gl.scene);BAKEABLE.forEach(m=>m.visible=false);BAKED=true;applyNV();});}
+const LMI=+(QS.get('lmi')||2.2);
 lman.onProgress=(u,a,b)=>{if(!loaded)$('#loadMsg').textContent=TR('校舎を読み込み中…','Loading the school…')+` ${a}/${b}`;};
 lman.onLoad=()=>{if(loaded)return;loaded=true;$('#loadMsg').textContent='';['#solo','#mkRoom','#joinRoom'].forEach(s=>$(s).disabled=false);if(QS.get('r'))$('#code').value=QS.get('r').toUpperCase();};
 lman.onError=()=>{};
@@ -680,7 +691,7 @@ function onStart(m){S.phase='hide';S.oni=m.oni;S.players=m.players;S.tl=m.hide;S
  if(amOni()){$('#blind').classList.add('on');tip('o1',K('扉が開いたら狩りの始まり。近づいて左クリックで捕まえる。暗くても鬼にはよく見える','扉が開いたら狩りの始まり。近づいて「つかまえる」で捕まえる。暗くても鬼にはよく見える'),K('When the door opens, the hunt begins. Get close and left-click to catch. The demon sees in the dark.','When the door opens, the hunt begins. Get close and tap Catch. The demon sees in the dark.'));}
  else{banner(TR('隠れろ！ 鬼が数えている','Hide! The demon is counting'),3);tip('r1',K('鬼が数えているうちに隠れよう。立ち止まって Q（または右クリック）を押すと、自分そっくりの身代わりが出る','鬼が数えているうちに隠れよう。立ち止まって「身代わり」を押すと、自分そっくりの身代わりが出る'),K('Hide while the demon counts. Stand still and press Q (or right-click) to make a decoy that looks just like you.','Hide while the demon counts. Stand still and tap Decoy to make a look-alike.'));}
  SND.bells([523.25,392],.3,.15);hud();}
-function applyNV(){const on=amOni()&&(S.phase==='hide'||S.phase==='hunt');hemi.intensity=on?.85:.13;if(grain)grain.uniforms.nv.value=on?.62:0;scene.fog.far=on?40:34;}
+function applyNV(){const on=amOni()&&(S.phase==='hide'||S.phase==='hunt');hemi.intensity=on?.85:BAKED?.07:.13;moonE.intensity=BAKED?.06:.16;moonW.intensity=BAKED?.08:.22;if(grain)grain.uniforms.nv.value=on?.62:0;scene.fog.far=on?40:34;}
 function onSnap(m){S.tl=m.tl;S.castIn=m.ci;const seen=new Set();
  for(const id in m.P){const q=m.P[id];const isMe=id===S.me;if(isMe&&!LC.ctl){if(q[6])LC.frzSnap=1;continue;}
   const e=entFor('b:'+id,id===S.oni?'oni':'stu',pcol(id),pn(id));seen.add('b:'+id);upd(e,q);}
@@ -899,7 +910,7 @@ const _upd=upd;
 applyLang();
 let hLast=performance.now();setInterval(()=>{const n=performance.now(),d=Math.min(2,(n-hLast)/1000);hLast=n;if(S.host&&!PAUSED)hostTick(d);},50);
 requestAnimationFrame(frame);
-window.__mg={S,HS,B,D,LC,ENT,NODES,COL,act,send,cam,findPath,BS,entFor,pcol};
+window.__mg={BAKEABLE,OCC,M,HS,B,D,LC,ENT,NODES,COL,act,send,cam,findPath,BS,entFor,pcol};
 }
 </script>
 </body>
