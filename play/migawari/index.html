@@ -159,6 +159,7 @@ input[type=range]{width:100%;padding:0;accent-color:#7fe3ff}
   <div class="plist" id="plist"></div>
   <div class="row" id="roleRow" style="margin-bottom:10px"><span class="small dim" data-t="鬼|Caller">鬼</span>
    <button class="btn" data-oni="rand" data-t="ランダム|Random">ランダム</button><button class="btn" data-oni="me" data-t="自分が鬼|I'm the Caller">自分が鬼</button><button class="btn" data-oni="cpu" data-t="CPUが鬼|CPU Caller">CPUが鬼</button></div>
+  <div class="row" id="modRow" style="margin-bottom:10px"><span class="small dim" data-t="今夜の怪異|Tonight's anomaly">今夜の怪異</span><select id="modSel" class="btn" style="padding:8px 10px"></select><span class="small dim" id="modDesc"></span></div>
   <div class="row" id="diffRow" style="margin-bottom:10px"><span class="small dim" data-t="CPUの強さ|CPU skill">CPUの強さ</span><button class="btn" data-diff="easy" data-t="やさしい|Easy">やさしい</button><button class="btn" data-diff="normal" data-t="ふつう|Normal">ふつう</button><button class="btn" data-diff="hard" data-t="つよい|Hard">つよい</button></div>
   <div class="row" style="justify-content:space-between">
    <span class="small dim" id="lobbyNote"></span>
@@ -693,7 +694,7 @@ function setListener(x,y,z,yw,pt){if(!ac)return;const L=ac.listener,fx=-Math.sin
  if(L.positionX){L.positionX.value=x;L.positionY.value=y;L.positionZ.value=z;L.forwardX.value=fx;L.forwardY.value=fy;L.forwardZ.value=fz;L.upX.value=0;L.upY.value=1;L.upZ.value=0;}else{L.setPosition(x,y,z);L.setOrientation(fx,fy,fz,0,1,0);}}
 
 /* ================= state ================= */
-const S={me:null,host:false,solo:false,code:'',phase:'title',diff:'normal',players:{},oni:null,tl:0,castIn:0,ch:CFG.chg,items:[],oniPick:'rand'};
+const S={me:null,host:false,solo:false,code:'',phase:'title',diff:'normal',mod:'none',modNow:'',players:{},oni:null,tl:0,castIn:0,ch:CFG.chg,items:[],oniPick:'rand'};
 // local controlled entity: B = my body, D = my decoy while I control one
 const B={x:0,z:0,y:0,vy:0,yaw:0,pitch:0,cr:0,fl:1,spr:0},D={x:0,z:0,y:0,vy:0,yaw:0,pitch:0,cr:0,fl:1};
 const LC={ctl:null,stam:1,frz:0,stun:0,still:0,moving:0,cd:{1:0,2:0,3:0},spec:null,myDec:[]};
@@ -753,13 +754,13 @@ const BOTN={ja:['CPU あおい','CPU はると','CPU ゆい','CPU そうた','CP
 function freeCi(){const used=new Set(Object.values(S.players).map(p=>p.ci));let ci=0;while(used.has(ci))ci++;return ci;}
 function hostHello(c,m){if(S.phase!=='lobby'||Object.keys(S.players).length>=CFG.maxP){try{c.send({t:'deny',why:S.phase!=='lobby'?'busy':'full'});setTimeout(()=>c.close(),500);}catch(e){}return;}
  const id='P'+(HS.nextId++);c.uid=id;conns[id]=c;S.players[id]={name:String(m.name||'?').slice(0,10),ci:freeCi(),alive:true};
- sendTo(id,{t:'welcome',id,code:S.code});bcast({t:'lobby',players:pubPlayers(),oniPick:S.oniPick,diff:S.diff});}
+ sendTo(id,{t:'welcome',id,code:S.code});bcast({t:'lobby',players:pubPlayers(),oniPick:S.oniPick,diff:S.diff,mod:S.mod});}
 function hostDrop(c){const id=c.uid;if(!id||!S.players[id])return;delete conns[id];
  if(S.phase==='lobby'){delete S.players[id];}else{S.players[id].left=true;S.players[id].alive=false;for(const d in HS.dec)if(HS.dec[d].o===id)popDecoy(d,'gone');if(id===S.oni)hostEnd('run','oniLeft');}
- bcast({t:'lobby',players:pubPlayers(),oniPick:S.oniPick,diff:S.diff});}
+ bcast({t:'lobby',players:pubPlayers(),oniPick:S.oniPick,diff:S.diff,mod:S.mod});}
 function addBot(){if(!S.host||S.phase!=='lobby'||Object.keys(S.players).length>=CFG.maxP)return;const id='B'+(HS.nextId++);const used=new Set(Object.values(S.players).map(p=>p.name));
- S.players[id]={name:BOTN[lang].find(n=>!used.has(n))||'CPU',ci:freeCi(),alive:true,bot:1};bcast({t:'lobby',players:pubPlayers(),oniPick:S.oniPick,diff:S.diff});}
-function rmBot(){if(!S.host||S.phase!=='lobby')return;const b=Object.keys(S.players).filter(k=>S.players[k].bot).pop();if(!b)return;delete S.players[b];bcast({t:'lobby',players:pubPlayers(),oniPick:S.oniPick,diff:S.diff});}
+ S.players[id]={name:BOTN[lang].find(n=>!used.has(n))||'CPU',ci:freeCi(),alive:true,bot:1};bcast({t:'lobby',players:pubPlayers(),oniPick:S.oniPick,diff:S.diff,mod:S.mod});}
+function rmBot(){if(!S.host||S.phase!=='lobby')return;const b=Object.keys(S.players).filter(k=>S.players[k].bot).pop();if(!b)return;delete S.players[b];bcast({t:'lobby',players:pubPlayers(),oniPick:S.oniPick,diff:S.diff,mod:S.mod});}
 function hostRecv(m,id){const P=S.players[id];if(!P)return;
  switch(m.t){
  case 'st':{if(S.phase!=='hide'&&S.phase!=='hunt')return;if(!P.alive)return;const b=m.b;if(Array.isArray(b)){const p=HS.pos[id]||(HS.pos[id]={});const ox=p.x,oz=p.z;if(!(HS.frz[id]>0)&&!(id===S.oni&&HS.stun>0)&&HS.lk[id]==null){p.x=+b[0];p.z=+b[1];}p.yaw=+b[2];p.pitch=+b[3];p.cr=b[4]?1:0;p.fl=b[5]?1:0;p.spr=b[6]?1:0;p.jy=clamp(+b[7]||0,0,1.2);p.mv=ox!=null?Math.hypot(p.x-ox,p.z-oz):0;p.ctl=!!m.d;}
@@ -768,15 +769,26 @@ function hostRecv(m,id){const P=S.players[id];if(!P)return;
   return;}
  case 'start':if(id==='H'&&S.phase==='lobby')hostStart();return;
  case 'again':if(id==='H'&&S.phase==='end')hostLobby();return;
- case 'oniPick':if(id==='H'&&S.phase==='lobby'){S.oniPick=m.v;bcast({t:'lobby',players:pubPlayers(),oniPick:S.oniPick,diff:S.diff});}return;
- case 'diff':if(id==='H'&&S.phase==='lobby'&&DIFF[m.v]){S.diff=m.v;bcast({t:'lobby',players:pubPlayers(),oniPick:S.oniPick,diff:S.diff});}return;
+ case 'oniPick':if(id==='H'&&S.phase==='lobby'){S.oniPick=m.v;bcast({t:'lobby',players:pubPlayers(),oniPick:S.oniPick,diff:S.diff,mod:S.mod});}return;
+ case 'mod':if(id==='H'&&S.phase==='lobby'&&(m.v==='none'||m.v==='rand'||MODS[m.v])){S.mod=m.v;bcast({t:'lobby',players:pubPlayers(),oniPick:S.oniPick,diff:S.diff,mod:S.mod});}return;
+ case 'diff':if(id==='H'&&S.phase==='lobby'&&DIFF[m.v]){S.diff=m.v;bcast({t:'lobby',players:pubPlayers(),oniPick:S.oniPick,diff:S.diff,mod:S.mod});}return;
  case 'decoy':if(HS.lk[id]!=null)return;hostDecoy(id);return;
  case 'lk':if(id!==S.oni)toggleLocker(id);return;
  case 'catch':if(id===S.oni)hostCatch(id);return;
  case 'ab':if(id===S.oni)hostAb(id,+m.k);return;
  }}
-function hostLobby(){S.phase='lobby';for(const id in S.players){if(S.players[id].left)delete S.players[id];else S.players[id].alive=true;}bcast({t:'lobby',players:pubPlayers(),oniPick:S.oniPick,diff:S.diff,again:1});}
+function hostLobby(){S.phase='lobby';for(const id in S.players){if(S.players[id].left)delete S.players[id];else S.players[id].alive=true;}bcast({t:'lobby',players:pubPlayers(),oniPick:S.oniPick,diff:S.diff,mod:S.mod,again:1});}
+// ---- tonight's anomaly: one special rule per round ----
+const MODS={dark:['停電の夜','Blackout','明かりが消えた。生徒の視界はとても暗い（鬼は闇でも見える）','The lights are out. Students can barely see (the Caller sees in the dark)'],
+ fog:['霧の夜','Night of Fog','校舎に霧が立ちこめ、遠くが見えない','Fog fills the school; you can\'t see far'],
+ swift:['早足の鬼','Swift Caller','鬼が少し速い。そのかわり金縛りは使えない','The Caller is a little faster, but can\'t use Hold Still'],
+ dolls:['形代まつり','Paper Doll Festival','形代がたくさん落ちていて、身代わりを5つまで持てる','Paper dolls everywhere: carry up to 5 stand-ins'],
+ loud:['よく鳴る放送','Restless PA','校内放送が25秒ごとに鳴る','The PA calls every 25 s']};
+const CFG0={oni:CFG.oni,oniRun:CFG.oniRun,items:CFG.items,chg:CFG.chg,chgMax:CFG.chgMax,cast:CFG.cast};
+function applyMod(mod){Object.assign(CFG,CFG0);if(mod==='swift'){CFG.oni*=1.08;CFG.oniRun*=1.08;}if(mod==='dolls'){CFG.items=14;CFG.chg=3;CFG.chgMax=5;}if(mod==='loud')CFG.cast=Math.min(CFG.cast,25);}
+const modName=k=>MODS[k]?TR(MODS[k][0],MODS[k][1]):TR('なし','None');
 function hostStart(){const ids=Object.keys(S.players);if(ids.length<2)return;
+ const keys=Object.keys(MODS);S.modNow=S.mod==='rand'?keys[Math.random()*keys.length|0]:MODS[S.mod]?S.mod:'';applyMod(S.modNow);
  let oni;if(S.oniPick==='me')oni='H';else if(S.oniPick==='cpu'&&ids.some(k=>S.players[k].bot))oni=pick(ids.filter(k=>S.players[k].bot));else oni=pick(ids);
  if(QS.get('oni'))oni=QS.get('oni')==='me'?'H':(ids.find(k=>S.players[k].bot)||oni);
  DF=DIFF[S.diff]||DIFF.normal;S.oni=oni;HS.dec={};HS.items=[];HS.ch={};HS.cd={1:0,2:0,3:0};HS.frz={};HS.frzImm={};HS.frzW=null;HS.stun=0;HS.grab=null;HS.caught=[];HS.decUsed={};HS.st={fool:{},dodge:{},grabs:0,miss:0,t0:0,at:{}};HS.sneeze={};HS.lk={};HS.lkT={};HS.lkCd={};LOCKERS.forEach(L=>L.occ=null);HS.runT={};for(const k in BS)delete BS[k];
@@ -787,7 +799,7 @@ function hostStart(){const ids=Object.keys(S.players);if(ids.length<2)return;
  for(let i=0;i<CFG.items;i++)spawnItem();
  for(const id of ids)if(S.players[id].bot)BS[id]={path:[],pt:0,mode:'go',spot:null,wait:0,decT:6+Math.random()*14,stam:1,think:0};
  S.phase='hide';HS.timer=CFG.hide;HS.castT=CFG.cast;HS.soon=false;doorOpen=false;
- bcast({t:'start',oni,players:pubPlayers(),pos:HS.pos,hide:CFG.hide,items:HS.items,ch:CFG.chg});}
+ bcast({t:'start',oni,players:pubPlayers(),pos:HS.pos,hide:CFG.hide,items:HS.items,ch:CFG.chg,mod:S.modNow,chgMax:CFG.chgMax,cast:CFG.cast});}
 function spawnItem(){const used=new Set(HS.items.map(i=>i.s));const free=ISPOTS.map((s,i)=>i).filter(i=>!used.has(i));if(!free.length)return;const s=pick(free);HS.items.push({id:HS.nextItem++,s,x:ISPOTS[s].x,z:ISPOTS[s].z});}
 function oniPing(pts,k,dur){sendTo(S.oni,{t:'ping',pts,k,dur});if(S.players[S.oni]&&S.players[S.oni].bot)botHearPing(pts,k);for(const id in S.players)if(!S.players[id].alive&&id!==S.oni)sendTo(id,{t:'ping',pts,k,dur,spec:1});}
 const lkFront=L=>({x:L.x+L.fx*.62,z:L.z+L.fz*.62});
@@ -815,7 +827,7 @@ function doCatch(id){if(S.phase!=='hunt')return;const o=HS.pos[id];if(!o)return;
  if(!best){HS.st.miss++;HS.stun=CFG.grabMiss;sendTo(id,{t:'lock',dur:CFG.grabMiss,k:'miss'});bcast({t:'grabR',k:'miss'});return;}
  if(best.body){S.players[best.k].alive=false;HS.caught.push(best.k);HS.st.at[best.k]=Math.round(CFG.hunt-S.tl);for(const d in HS.dec)if(HS.dec[d].o===best.k)popDecoy(d,'gone');bcast({t:'caught',id:best.k,x:best.x,z:best.z,players:pubPlayers()});HS.stun=CFG.grabHold;sendTo(id,{t:'lock',dur:CFG.grabHold,k:'hold'});if(!runnerBodies().length)hostEnd('oni','all');}
  else{popDecoy(best.k,'catch');HS.stun=CFG.stun;sendTo(id,{t:'stun',dur:CFG.stun});}}
-function hostAb(id,k){if(S.phase!=='hunt'||HS.stun>0||!(k>=1&&k<=3))return;if(HS.cd[k]>0)return;HS.cd[k]=CFG.cd[k];const o=HS.pos[id];
+function hostAb(id,k){if(S.phase!=='hunt'||HS.stun>0||!(k>=1&&k<=3))return;if(k===2&&S.modNow==='swift'){sendTo(id,{t:'note',k:'noFrz'});return;}if(HS.cd[k]>0)return;HS.cd[k]=CFG.cd[k];const o=HS.pos[id];
  sendTo(id,{t:'abR',k,cd:CFG.cd[k]});
  if(k===1){const pts=runnerBodies().map(r=>HS.pos[r]).filter(p=>Math.hypot(p.x-o.x,p.z-o.z)<13).map(p=>[p.x,p.z]);oniPing(pts,'sense',CFG.sense);bcast({t:'fx',k:'sense',x:o.x,z:o.z});}
  if(k===2){const fx=-Math.sin(o.yaw),fz=-Math.cos(o.yaw);const inCone=(x,z)=>{const dx=x-o.x,dz=z-o.z,d=Math.hypot(dx,dz);return d<10.5&&(d<1||(dx*fx+dz*fz)/d>.78)&&los(o.x,o.z,x,z);};
@@ -918,7 +930,7 @@ const marks=[];// oni pings
 function clientRecv(m){switch(m.t){
  case 'deny':err(m.why==='busy'?TR('その部屋はゲーム中です。','That room is already playing.'):TR('その部屋は満員です。','That room is full.'));$('#joinRoom').disabled=false;try{peer.destroy();}catch(e){}break;
  case 'welcome':S.me=m.id;toLobby();break;
- case 'lobby':S.players=m.players;S.oniPick=m.oniPick||'rand';S.diff=m.diff||'normal';if(m.again){S.phase='lobby';toLobby();}else if(S.phase==='lobby')renderLobby();break;
+ case 'lobby':S.players=m.players;S.oniPick=m.oniPick||'rand';S.diff=m.diff||'normal';S.mod=m.mod||'none';if(m.again){S.phase='lobby';toLobby();}else if(S.phase==='lobby')renderLobby();break;
  case 'start':onStart(m);break;
  case 'hunt':if(amOni())tip('o2','2：金縛りで、前にいる身代わりは消える（しゃがんだ相手には効かない）。1：千里眼で近くの本体が壁越しに見える。3：瞬歩で一気に距離をつめる','2 Hold Still destroys stand-ins in front of you. 1 Roll Call shows nearby bodies through walls. 3 Static Step closes the gap.');else tip('r3',K('C でしゃがむと机の下に入れる。F でライトを消すと見つかりにくい。走ると足音で居場所がバレる','「しゃがむ」で机の下に入れる。ライトを消すと見つかりにくい。走ると足音で居場所がバレる'),K('Crouch (C) to get under desks. Lights off (F) makes you harder to spot. Running gives you away.','Crouch to get under desks. Turn your light off to stay hidden. Running gives you away.'));S.phase='hunt';S.tl=m.dur;doorOpen=true;staffDoor.visible=false;$('#blind').classList.remove('on');banner(amOni()?TR('名前を集めに行け','Go collect their names'):TR('点呼が終わった…！','Roll call is over…!'),2.5);SND.cast();break;
  case 'snap':onSnap(m);break;
@@ -940,6 +952,7 @@ function clientRecv(m){switch(m.t){
  case 'lkIn':{REC.lk++;saveRec();const L=LOCKERS[m.i];LC.inLk=m.i;LC.lkT=0;B.x=L.x;B.z=L.z;B.yaw=Math.atan2(-L.fx,-L.fz);B.pitch=0;B.cr=0;B.fl=0;LC.vx=LC.vz=0;feed(TR('ロッカーに隠れた（E／ボタンで出る。長くはいられない）','Hiding in the locker (E / button to leave; you can\'t stay long)'),'cy');break;}
  case 'lkOut':{LC.inLk=null;B.x=m.x;B.z=m.z;if(m.forced)feed(TR('息が苦しくて、ロッカーから出た','Out of breath — you stumble out of the locker'),'red');break;}
  case 'lkfx':{const L=LOCKERS[m.i];if(L){L.t=m.k==='open'?1.3:.55;L.peak=m.k==='open'?1.75:.9;SND.creak&&SND.creak(L.x,L.z,m.k==='open');}break;}
+ case 'note':if(m.k==='noFrz')feed(TR('今夜は金縛りが使えない（早足の鬼）','No Hold Still tonight (Swift Caller)'),'red');break;
  case 'grabR':{const e=ENT['b:'+S.oni];if(e&&e.grabT!=null)e.gk=m.k;break;}
  case 'abR':LC.cd[m.k]=m.cd;if(m.k===3)doDash();hud();break;
  case 'ping':for(const q of m.pts)addMark(q[0],q[1],m.k,m.dur);if(amOni()){if(m.k==='cast')feed(TR('放送が全員の居場所を読み上げた','The PA announced where everyone is'),'gold');if(m.k==='sneeze')feed(TR('くしゃみが聞こえた','You heard a sneeze'),'gold');if(m.k==='item')feed(TR('形代を拾う音がした','Someone picked up a paper doll'),'gold');if(m.k==='sense'&&!m.pts.length)feed(TR('近くには誰もいない','Nobody nearby'),'');}break;
@@ -952,13 +965,14 @@ function clientRecv(m){switch(m.t){
  }}
 const pn=id=>S.players[id]?S.players[id].name:'?';
 const pcol=id=>S.players[id]?COLORS[S.players[id].ci%COLORS.length]:'#aaa';
-function onStart(m){S.phase='hide';S.oni=m.oni;S.players=m.players;S.tl=m.hide;S.ch=m.ch;S.items=m.items;doorOpen=false;staffDoor.visible=true;
+function onStart(m){S.modNow=m.mod||'';if(m.chgMax)CFG.chgMax=m.chgMax;if(m.cast)CFG.cast=m.cast;setTimeout(applyModFx,0);if(MODS[S.modNow])setTimeout(()=>{banner(TR('今夜の怪異：','Tonight: ')+modName(S.modNow),3.2);feed(TR(MODS[S.modNow][2],MODS[S.modNow][3]),'gold');},3400);S.phase='hide';S.oni=m.oni;S.players=m.players;S.tl=m.hide;S.ch=m.ch;S.items=m.items;doorOpen=false;staffDoor.visible=true;
  LC.inLk=null;LOCKERS.forEach(L=>{L.t=0;L.open=0;});for(const k in ENT)dropEnt(k);DOLLS.forEach(d=>scene.remove(d.m));DOLLS.length=0;SCRAPS.forEach(s=>scene.remove(s.m));SCRAPS.length=0;LC.caught=null;marks.length=0;LC.ctl=null;LC.myDec=[];LC.frz=0;LC.stun=0;LC.stam=1;LC.cd={1:0,2:0,3:0};LC.spec=null;LC.dashT=0;
  const p=m.pos[S.me];if(p){B.x=p.x;B.z=p.z;B.yaw=0;B.pitch=0;B.cr=0;B.fl=amOni()?0:1;}
  showLayer(null);hudOn();syncItems();buildButtons();applyNV();
  if(amOni()){$('#blind').classList.add('on');tip('o1',K('扉が開いたら狩りの始まり。近づいて左クリックで捕まえる。暗くても鬼にはよく見える','扉が開いたら狩りの始まり。近づいて「つかまえる」で捕まえる。暗くても鬼にはよく見える'),K('When the door opens, the hunt begins. Get close and left-click to catch. The Caller sees in the dark.','When the door opens, the hunt begins. Get close and tap Catch. The Caller sees in the dark.'));}
  else{banner(TR('0時の呼び出し。オヨビさんが点呼をとっている。隠れろ！','Midnight. The Caller is taking roll. Hide!'),3);tip('r1',K('オヨビさんが点呼をとっているうちに隠れよう。立ち止まって Q（または右クリック）を押すと、自分そっくりの身代わりが出る','オヨビさんが点呼をとっているうちに隠れよう。立ち止まって「身代わり」を押すと、自分そっくりの身代わりが出る'),K('Hide while the Caller counts. Stand still and press Q (or right-click) to make a stand-in that looks just like you.','Hide while the Caller counts. Stand still and tap Stand-in to make a look-alike.'));}
  SND.bells([523.25,392],.3,.15);hud();}
+function applyModFx(){const oni=amOni();scene.fog.near=S.modNow==='fog'?1.5:6;scene.fog.far=S.modNow==='fog'?11:34;cv.style.filter=S.modNow==='dark'&&!oni?'brightness(.55) contrast(1.12)':'';}
 function applyNV(){const on=amOni()&&(S.phase==='hide'||S.phase==='hunt');hemi.intensity=on?.85:BAKED?.07:.13;moonE.intensity=BAKED?.06:.16;moonW.intensity=BAKED?.08:.22;if(grain)grain.uniforms.nv.value=on?.62:0;scene.fog.far=on?40:34;}
 function onSnap(m){S.tl=m.tl;S.castIn=m.ci;const seen=new Set();
  for(const id in m.P){const q=m.P[id];const isMe=id===S.me;if(isMe&&!LC.ctl){if(q[6])LC.frzSnap=1;continue;}
@@ -999,6 +1013,8 @@ function renderLobby(){const ids=Object.keys(S.players);
  $('#startBtn').hidden=!S.host;$('#startBtn').disabled=ids.length<2;$('#addBot').hidden=!S.host||ids.length>=CFG.maxP;$('#rmBot').hidden=!S.host||!ids.some(k=>S.players[k].bot);
  $('#codeBox').hidden=!!S.solo;{const pub=/^QM/.test(S.code||'');$('#qmNote').hidden=!pub;$('#copyLink').hidden=pub;}$('#soloHead').hidden=!S.solo;$('#roleRow').hidden=!S.host;$('#diffRow').hidden=!S.host||!ids.some(k=>S.players[k].bot);
  document.querySelectorAll('[data-diff]').forEach(b=>b.classList.toggle('main',b.dataset.diff===S.diff));
+ {const sel=$('#modSel');sel.innerHTML=[['none',TR('なし','None')],['rand',TR('おまかせ（ランダム）','Surprise me')],...Object.keys(MODS).map(k=>[k,modName(k)])].map(o=>`<option value="${o[0]}">${o[1]}</option>`).join('');sel.value=S.mod||'none';sel.disabled=!S.host;
+  $('#modDesc').textContent=MODS[S.mod]?TR(MODS[S.mod][2],MODS[S.mod][3]):S.mod==='rand'?TR('始まるまで何が起きるかわからない','You won\'t know until the night begins'):'';}
  document.querySelectorAll('[data-oni]').forEach(b=>b.classList.toggle('main',b.dataset.oni===S.oniPick));
  $('#lobbyNote').textContent=S.host?(ids.length<2?TR('CPUを足してください','Add a CPU'):TR(`${ids.length}人（4〜6人がおすすめ）`,`${ids.length} players (4–6 recommended)`)):TR('ホストが始めるのを待っています…','Waiting for the host…');}
 function banner(s,dur){const b=$('#banner');b.textContent=s;b.classList.remove('off');clearTimeout(banner.t);banner.t=setTimeout(()=>b.classList.add('off'),(dur||2)*1000);}
@@ -1054,7 +1070,7 @@ function act(k){initAudio();if(S.phase!=='hide'&&S.phase!=='hunt')return;const m
   LC.ctl=nx;feed(nx?TR('身代わりに切り替えた','Switched to a stand-in'):TR('本体に戻った','Back to your body'),'cy');}
  hud();}
 function doDash(){const c=B;const fx=-Math.sin(c.yaw),fz=-Math.cos(c.yaw);for(let i=0;i<32;i++){c.x+=fx*.2;c.z+=fz*.2;solve(c,.3,'oni');}SND.dash();}
-function onEnd(m){try{speechSynthesis.cancel();}catch(e){}S.phase='end';S.players=m.players;showLayer('end');hudOff();$('#blind').classList.remove('on');try{document.exitPointerLock&&document.exitPointerLock();}catch(e){}if(grain)grain.uniforms.g.value=0;applyNV();
+function onEnd(m){cv.style.filter='';scene.fog.near=6;scene.fog.far=34;try{speechSynthesis.cancel();}catch(e){}S.phase='end';S.players=m.players;showLayer('end');hudOff();$('#blind').classList.remove('on');try{document.exitPointerLock&&document.exitPointerLock();}catch(e){}if(grain)grain.uniforms.g.value=0;applyNV();
  const iWin=(m.win==='oni')===(S.me===m.oni);
  $('#endSub').textContent=iWin?TR('あなたの勝ち','You win'):TR('あなたの負け','You lose');
  $('#endTitle').textContent=m.win==='oni'?TR('オヨビさんの勝ち','The Caller wins'):TR('朝が来た！','Morning came!');
@@ -1113,6 +1129,7 @@ function applyLang(){document.documentElement.lang=lang;document.querySelectorAl
   <p><b>居場所がバレるとき</b>：40秒ごとの<b>校内放送</b>／<b>走る</b>／形代を拾う／身代わりを操作中、放っておいた本体の<b>くしゃみ</b>。机の下では<b>しゃがむ</b>と隠れやすい。ライトを消すと見つかりにくい。</p>
   <p><b>オヨビさん（鬼）</b>：足が速く、机を飛び越え、暗闇が見える。<b>千里眼</b>（近くの本体が壁越しに見える）、<b>金縛り</b>（0.6秒ためてから、前方8mの相手を1.5秒止める。身代わりは消える）、<b>瞬歩</b>（一瞬で前へ）。身代わりをつかむと少しのあいだ動けない。</p>
   <p><b>金縛りのルール</b>：①ためる間は鬼も動けず、キィィンという予兆の音が鳴る ②<b>しゃがんでいる相手には効かない</b> ③一度かかった人は10秒間かからない ④次に使えるまで30秒。</p>
+  <p><b>今夜の怪異</b>（ロビーで選ぶ・おまかせも可）：停電の夜／霧の夜／早足の鬼（金縛りなし）／形代まつり（身代わり5つまで）／よく鳴る放送（25秒ごと）。</p>
   <p><b>掃除用具ロッカー</b>（教室の後ろ・廊下・図書室・倉庫）：近くで E（スマホはボタン）で隠れる。外からは見えないが、鬼に扉の前でつかまれると見つかる。息が続くのは25秒まで。</p>
   <p><b>ジャンプ</b>（Space）で机を飛び越えられる。校舎の東側には<b>図書室・理科室・倉庫</b>があり、本棚のすき間や実験台の下にも隠れられる。足音は近いほど大きく、壁の向こうだとこもって聞こえる。</p>
   <p class="small dim">クレジット：人物の骨組みとモーション Quaternius「Universal Animation Library」(CC0)、鬼と生徒の3Dモデル Tripo AIで生成、机・椅子・テクスチャ Poly Haven (CC0)。効果音はすべて自作。</p>`,
@@ -1121,6 +1138,7 @@ function applyLang(){document.documentElement.lang=lang;document.querySelectorAl
   <p><b>You are revealed by</b>: the <b>PA call</b> every 40 s, <b>running</b>, picking up paper dolls, and your idle body <b>sneezing</b> while you control a stand-in. <b>Crouch</b> under desks to hide. Lights off = harder to spot.</p>
   <p><b>The Caller</b> is fast, vaults desks and sees in the dark. Powers: <b>Roll Call</b> (nearby bodies through walls), <b>Hold Still</b> (after a 0.6 s charge, freezes anyone ahead within 8 m for 1.5 s and destroys stand-ins), <b>Static Step</b> (a quick blink forward). Grabbing a stand-in stuns it briefly.</p>
   <p><b>Hold Still rules</b>: (1) the demon can't move while charging and a shrill ring warns everyone nearby (2) <b>it doesn't work on crouching players</b> (3) once frozen, you're immune for 10 s (4) 30 s cooldown.</p>
+  <p><b>Tonight's anomaly</b> (pick one in the lobby, or let it surprise you): Blackout / Night of Fog / Swift Caller (no Hold Still) / Paper Doll Festival (up to 5 stand-ins) / Restless PA (every 25 s).</p>
   <p><b>Cleaning lockers</b> (back of classrooms, corridor, library, storeroom): press E (or the button) nearby to hide. You're invisible from outside, but the Caller finds you if it grabs at the door. You can only hold your breath for 25 s.</p>
   <p><b>Jump</b> (Space) to hop over desks. The east wing has a <b>library, science room and storeroom</b> with more places to hide: between shelves and under lab benches. Footsteps get louder as people get closer and sound muffled through walls.</p>
   <p class="small dim">Credits: character rig and animations by Quaternius, Universal Animation Library (CC0); demon and student 3D models generated with Tripo AI; desks, chairs and textures from Poly Haven (CC0). All sound effects are original.</p>`);
@@ -1176,7 +1194,7 @@ $('#vol').oninput=e=>{SET.vol=e.target.value/100;if(master)master.gain.value=SET
 $('#sens').oninput=e=>{SET.sens=e.target.value/100;saveSet();syncSet();};
 document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{SET.q=b.dataset.q;saveSet();renderer.setPixelRatio(prFor());resize();syncSet();});
 $('#tipReset').onclick=()=>{TIPS={};try{localStorage.removeItem('migawari-tips');}catch(e){}$('#tipReset').textContent=TR('次の試合から表示します','Tips will show next game');};
-document.querySelectorAll('[data-diff]').forEach(b=>b.onclick=()=>send({t:'diff',v:b.dataset.diff}));
+document.querySelectorAll('[data-diff]').forEach(b=>b.onclick=()=>send({t:'diff',v:b.dataset.diff}));$('#modSel').onchange=e=>send({t:'mod',v:e.target.value});
 addEventListener('keydown',e=>{if(e.code==='KeyP'&&(S.phase==='hide'||S.phase==='hunt')){$('#settings').classList.contains('on')?closeSettings():openSettings();}});
 
 /* ================= main loop ================= */
