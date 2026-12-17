@@ -816,6 +816,9 @@ function reviveTick(dt){for(const id in HS.rv){const r=HS.rv[id],p=HS.pos[id];
   S.players[d.id].alive=true;HS.revived[d.id]=1;HS.pos[d.id]={x:d.x+.35,z:d.z,yaw:p.yaw,pitch:0,cr:1,fl:0,spr:0,mv:0,jy:0};HS.ch[d.id]=1;HS.frz[d.id]=0;
   if(BS[d.id]){BS[d.id].mode='go';BS[d.id].spot=null;BS[d.id].path=[];}
   bcast({t:'revive',id:d.id,by:id,x:d.x,z:d.z,players:pubPlayers()});oniPing([[d.x,d.z]],'rv',4);}
+ // CPU students go to rescue when the demon is far away
+ const o=HS.pos[S.oni];if(HS.dolls.length&&o)for(const k in BS){const b=BS[k],p=HS.pos[k];if(k===S.oni||!alive(k)||!p||HS.rv[k]||HS.lk[k]!=null||(b.spot&&b.spot.doll))continue;
+  const d=HS.dolls[0];if(Math.hypot(o.x-d.x,o.z-d.z)>9&&Math.hypot(o.x-p.x,o.z-p.z)>9&&Math.random()<dt*.15){b.spot={x:d.x+.3,z:d.z+.2,cr:0,doll:1};b.path=findPath(p.x,p.z,b.spot.x,b.spot.z);b.pt=0;b.mode='go';}}
  // CPU students help when they pass a friend's doll
  for(const k in BS){if(k===S.oni||!alive(k)||HS.rv[k]||HS.lk[k]!=null)continue;const p=HS.pos[k];if(!p)continue;for(const d of HS.dolls){if(Math.hypot(d.x-p.x,d.z-p.z)<1.1&&Math.random()<dt*.8){p.mv=0;startRevive(k);break;}}}}
 const lkFront=L=>({x:L.x+L.fx*.62,z:L.z+L.fz*.62});
@@ -867,7 +870,7 @@ function hostTick(dt){
  for(const k in HS.lk){HS.lkT[k]+=dt;if(HS.lkT[k]>=CFG.lkMax){exitLocker(k,true);}else if(BS[k]&&HS.lkT[k]>(BS[k].lkStay||14))exitLocker(k,false);}
  if(S.phase==='hide'||S.phase==='hunt'){for(const k in BS){if(k===S.oni||!alive(k)||HS.lk[k]!=null||(HS.lkCd[k]||0)>0)continue;const p=HS.pos[k];if(!p)continue;
    for(const L of LOCKERS){if(L.occ)continue;const f=lkFront(L);if(Math.hypot(f.x-p.x,f.z-p.z)<1.0&&Math.random()<dt*1.5){BS[k].lkStay=8+Math.random()*14;toggleLocker(k);break;}}}
-  const ob=BS[S.oni],o=HS.pos[S.oni];if(ob&&o&&S.phase==='hunt'&&HS.stun<=0&&!HS.grab){for(const L of LOCKERS){const f=lkFront(L);if(Math.hypot(f.x-o.x,f.z-o.z)<1.3&&Math.random()<dt*(L.occ?.9:.12)){o.yaw=Math.atan2(-(L.x-o.x),-(L.z-o.z));hostCatch(S.oni);break;}}}}
+  const ob=BS[S.oni],o=HS.pos[S.oni];if(ob&&o&&S.phase==='hunt'&&HS.stun<=0&&!HS.grab){for(const L of LOCKERS){const f=lkFront(L);if(Math.hypot(f.x-o.x,f.z-o.z)<1.3&&Math.random()<dt*(L.occ?.35:.15)){o.yaw=Math.atan2(-(L.x-o.x),-(L.z-o.z));hostCatch(S.oni);break;}}}}
  if(S.phase!=='hide'&&S.phase!=='hunt')return;
  botTick(dt);
  HS.timer-=dt;
