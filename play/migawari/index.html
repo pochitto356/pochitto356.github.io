@@ -610,6 +610,10 @@ const HANDS=new THREE.Group();cam.add(HANDS);HANDS.visible=false;
   const wristJ=new THREE.Mesh(joint(.027),skin);wristJ.position.z=-.26;wristJ.scale.set(1.15,.8,1);arm.add(wristJ);
   const hand=new THREE.Group();hand.position.z=-.265;hand.scale.setScalar(1.3);arm.add(hand);arm.userData.hand=hand;
   const palm=new THREE.Mesh(new THREE.SphereGeometry(.05,12,8),skin);palm.scale.set(1,.32,1.05);palm.position.z=-.045;hand.add(palm);
+  // back of the hand: bony knuckles and raised tendons so it reads as the back, not the palm
+  for(let i=0;i<4;i++){const x=sd*(-.031+i*.021);const kn=new THREE.Mesh(joint(.0125),skin);kn.position.set(x,.011,-.086);kn.scale.set(1,.8,1);hand.add(kn);
+   const td=new THREE.Mesh(new THREE.CylinderGeometry(.0035,.005,.075,5),skin);td.rotation.x=Math.PI/2;td.rotation.z=x*1.2;td.position.set(x*.6,.014,-.05);hand.add(td);}
+  const wb=new THREE.Mesh(joint(.011),skin);wb.position.set(sd*.022,.01,-.004);hand.add(wb);
   const fingers=[];const FL=[[.05,.042,.034],[.056,.046,.036],[.053,.044,.035],[.045,.036,.03]];
   for(let i=0;i<4;i++){const root=new THREE.Group();root.position.set(sd*(-.031+i*.021),.002,-.088);root.rotation.y=sd*(i-1.5)*-.09;hand.add(root);
    const segs=[];let parent=root;FL[i].forEach((L,j)=>{const s=new THREE.Group();if(j>0)s.position.z=-FL[i][j-1];parent.add(s);
