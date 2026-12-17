@@ -569,6 +569,13 @@ function entFor(key,kind,col,name){if(ENT[key])return ENT[key];const e=kind==='o
 const ciOf=col=>Math.max(0,COLORS.indexOf(col));
 // ---- being caught: pulled toward the demon, collapse, fade into smoke, a paper doll falls ----
 const DOLLS=[],SCRAPS=[],RVD=[];
+const FP=new THREE.Group();scene.add(FP);const FPN=180;let fpI=0;
+const fpTex=tex(64,128,(g,w,h)=>{g.clearRect(0,0,w,h);const gr=g.createRadialGradient(32,40,2,32,40,26);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(1,'rgba(255,255,255,0)');
+ g.fillStyle=gr;g.beginPath();g.ellipse(32,42,17,28,0,0,7);g.fill();const g2=g.createRadialGradient(32,100,2,32,100,16);g2.addColorStop(0,'rgba(255,255,255,1)');g2.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=g2;g.beginPath();g.ellipse(32,100,13,18,0,0,7);g.fill();});
+const fpGeo=new THREE.PlaneGeometry(.17,.34);fpGeo.rotateX(-Math.PI/2);
+for(let i=0;i<FPN;i++){const m=new THREE.Mesh(fpGeo,new THREE.MeshBasicMaterial({map:fpTex,color:0x6ff8ff,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));m.visible=false;m.userData.t=99;FP.add(m);}
+function addPrint(x,z,yaw,side){const m=FP.children[fpI++%FPN];m.position.set(x+Math.cos(yaw)*.09*side,.012,z-Math.sin(yaw)*.09*side);m.rotation.y=yaw;m.userData.t=0;m.visible=true;}
+function printsTick(dt){const show=amOni()&&(S.phase==='hunt');FP.visible=show;for(const m of FP.children){if(!m.visible)continue;m.userData.t+=dt;const t=m.userData.t;if(t>7){m.visible=false;continue;}m.material.opacity=(t<.3?t/.3:1-(t-.3)/6.7);}}
 function spawnPaper(x,z,col){const c=new THREE.Color(col||'#ffffff');for(let i=0;i<30;i++){const mt=new THREE.MeshStandardMaterial({color:i%5?0xf1ece0:c,side:THREE.DoubleSide,transparent:true,roughness:.9,emissive:0x2a2822});
  const m=new THREE.Mesh(new THREE.PlaneGeometry(.05+Math.random()*.05,.08+Math.random()*.07),mt);m.position.set(x+(Math.random()-.5)*.35,.3+Math.random()*1.4,z+(Math.random()-.5)*.35);m.rotation.set(Math.random()*6,Math.random()*6,0);scene.add(m);
  const a=Math.random()*6.28,sp=.8+Math.random()*1.8;SCRAPS.push({m,v:new THREE.Vector3(Math.cos(a)*sp,1+Math.random()*2,Math.sin(a)*sp),w:new THREE.Vector3((Math.random()-.5)*14,(Math.random()-.5)*14,(Math.random()-.5)*14),t:0,ph:Math.random()*6});}}
@@ -776,6 +783,7 @@ function hostRecv(m,id){const P=S.players[id];if(!P)return;
  case 'diff':if(id==='H'&&S.phase==='lobby'&&DIFF[m.v]){S.diff=m.v;bcast({t:'lobby',players:pubPlayers(),oniPick:S.oniPick,diff:S.diff,mod:S.mod});}return;
  case 'decoy':if(HS.lk[id]!=null)return;hostDecoy(id);return;
  case 'lk':if(id!==S.oni)toggleLocker(id);return;
+ case 'ctGo':if(id===S.oni&&HS.grab&&HS.grab.id===id){const o=HS.pos[id];if(o&&isFinite(m.x)&&isFinite(m.z)&&Math.hypot(m.x-o.x,m.z-o.z)<2.5){o.x=m.x;o.z=m.z;o.yaw=+m.yaw||o.yaw;}HS.grab=null;doCatch(id);}return;
  case 'rv':if(id!==S.oni)startRevive(id);return;
  case 'catch':if(id===S.oni)hostCatch(id);return;
  case 'ab':if(id===S.oni)hostAb(id,+m.k);return;
@@ -837,7 +845,7 @@ function hostDecoy(id){if((S.phase!=='hide'&&S.phase!=='hunt')||id===S.oni||!ali
  HS.dec[did]={o:id,x:q.x,z:q.z,yaw:p.yaw,pitch:0,cr:0,fl:p.fl,ctl:true,path:[],pt:0,wait:0};HS.ch[id]--;HS.decUsed[id]=(HS.decUsed[id]||0)+1;
  sendTo(id,{t:'decoyR',ok:1,did,x:q.x,z:q.z,yaw:p.yaw,ch:HS.ch[id]});bcast({t:'fx',k:'decoy',x:q.x,z:q.z,o:id});}
 function popDecoy(did,why){const d=HS.dec[did];if(!d)return;if(why==='catch'&&HS.st)HS.st.fool[d.o]=(HS.st.fool[d.o]||0)+1;delete HS.dec[did];bcast({t:'pop',did,x:d.x,z:d.z,o:d.o,why});}
-function hostCatch(id){if(S.phase!=='hunt'||HS.stun>0||HS.grab)return;HS.grab={id,t:CFG.grabWind+.12};HS.st.grabs++;sendTo(id,{t:'lunge'});bcast({t:'grab'});if(BS[id])BS[id].lunge=CFG.grabWind+.14;}
+function hostCatch(id){if(S.phase!=='hunt'||HS.stun>0||HS.grab)return;HS.grab={id,t:BS[id]?CFG.grabWind+.12:CFG.grabWind+1.2};HS.st.grabs++;sendTo(id,{t:'lunge'});bcast({t:'grab'});if(BS[id])BS[id].lunge=CFG.grabWind+.14;}
 function doCatch(id){if(S.phase!=='hunt')return;const o=HS.pos[id];if(!o)return;const fx=-Math.sin(o.yaw),fz=-Math.cos(o.yaw);let best=null,bd=1e9;
  const cand=[];runnerBodies().forEach(k=>{const li=HS.lk[k];if(li!=null){const f=lkFront(LOCKERS[li]);cand.push({k,body:1,x:f.x-LOCKERS[li].fx*.3,z:f.z-LOCKERS[li].fz*.3,lk:li});}else cand.push({k,body:1,x:HS.pos[k].x,z:HS.pos[k].z});});for(const d in HS.dec)cand.push({k:d,body:0,x:HS.dec[d].x,z:HS.dec[d].z});
  for(const c of cand){const dx=c.x-o.x,dz=c.z-o.z,d=Math.hypot(dx,dz);if(d>2.1)continue;if(d>.5&&(dx*fx+dz*fz)/d<.3)continue;if(c.lk==null&&!los(o.x,o.z,c.x,c.z))continue;if(d<bd){bd=d;best=c;}}
@@ -993,7 +1001,7 @@ function clientRecv(m){switch(m.t){
 const pn=id=>S.players[id]?S.players[id].name:'?';
 const pcol=id=>S.players[id]?COLORS[S.players[id].ci%COLORS.length]:'#aaa';
 function onStart(m){S.modNow=m.mod||'';if(m.chgMax)CFG.chgMax=m.chgMax;if(m.cast)CFG.cast=m.cast;setTimeout(applyModFx,0);if(MODS[S.modNow])setTimeout(()=>{banner(TR('今夜の怪異：','Tonight: ')+modName(S.modNow),3.2);feed(TR(MODS[S.modNow][2],MODS[S.modNow][3]),'gold');},3400);S.phase='hide';S.oni=m.oni;S.players=m.players;S.tl=m.hide;S.ch=m.ch;S.items=m.items;doorOpen=false;staffDoor.visible=true;
- LC.inLk=null;LOCKERS.forEach(L=>{L.t=0;L.open=0;});for(const k in ENT)dropEnt(k);DOLLS.forEach(d=>scene.remove(d.m));DOLLS.length=0;RVD.length=0;LC.rv=null;SCRAPS.forEach(s=>scene.remove(s.m));SCRAPS.length=0;LC.caught=null;marks.length=0;LC.ctl=null;LC.myDec=[];LC.frz=0;LC.stun=0;LC.stam=1;LC.cd={1:0,2:0,3:0};LC.spec=null;LC.dashT=0;
+ LC.inLk=null;LOCKERS.forEach(L=>{L.t=0;L.open=0;});for(const k in ENT)dropEnt(k);DOLLS.forEach(d=>scene.remove(d.m));DOLLS.length=0;FP.children.forEach(m=>{m.visible=false;m.userData.t=99;});RVD.length=0;LC.rv=null;SCRAPS.forEach(s=>scene.remove(s.m));SCRAPS.length=0;LC.caught=null;marks.length=0;LC.ctl=null;LC.myDec=[];LC.frz=0;LC.stun=0;LC.stam=1;LC.cd={1:0,2:0,3:0};LC.spec=null;LC.dashT=0;
  const p=m.pos[S.me];if(p){B.x=p.x;B.z=p.z;B.yaw=0;B.pitch=0;B.cr=0;B.fl=amOni()?0:1;}
  showLayer(null);hudOn();syncItems();buildButtons();applyNV();
  if(amOni()){$('#blind').classList.add('on');tip('o1',K('扉が開いたら狩りの始まり。近づいて左クリックで捕まえる。暗くても鬼にはよく見える','扉が開いたら狩りの始まり。近づいて「つかまえる」で捕まえる。暗くても鬼にはよく見える'),K('When the door opens, the hunt begins. Get close and left-click to catch. The Caller sees in the dark.','When the door opens, the hunt begins. Get close and tap Catch. The Caller sees in the dark.'));}
@@ -1067,7 +1075,10 @@ function buildButtons(){const tb=$('#tb');const oni=amOni();
   :[['fl',TR('ライト','Light'),''],['cr',TR('しゃが\nむ','Crouch'),''],['sp',TR('走る','Run'),''],['sw',TR('切替','Switch'),''],['jp',TR('ジャン\nプ','Jump'),''],['dc',TR('身代\nわり','Stand-\nin'),'']];
  tb.innerHTML=L.map(([k,n,c])=>k?`<button class="tbb ${c}" data-b="${k}">${n}</button>`:'<span></span>').join('');
  tb.querySelectorAll('[data-b]').forEach(b=>b.addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();act(b.dataset.b);},{passive:false}));}
-function nearDoll(){if(amOni()||S.phase!=='hunt')return null;for(const r of RVD){if(S.players[r.id]&&!S.players[r.id].alive&&Math.hypot(r.x-B.x,r.z-B.z)<1.2)return r;}return null;}
+// the nearest student (or stand-in) the demon could be lunging at: in front, close, and in sight
+function aimTarget(c){let best=null,bs=1e9;const fx=-Math.sin(c.yaw),fz=-Math.cos(c.yaw);for(const k in ENT){const e=ENT[k];if(e.oni||e.dying||e.paper||e.inLk||!e.g.visible)continue;if(!(k.startsWith('b:')||k.startsWith('d:')))continue;
+ const dx=e.x-c.x,dz=e.z-c.z,d=Math.hypot(dx,dz);if(d>3.4||d<.05)continue;const dot=(dx*fx+dz*fz)/d;if(dot<.45)continue;if(!los(c.x,c.z,e.x,e.z))continue;const sc=d*(1.6-dot);if(sc<bs){bs=sc;best=e;}}return best;}
+window.__aim=c=>aimTarget(c);function nearDoll(){if(amOni()||S.phase!=='hunt')return null;for(const r of RVD){if(S.players[r.id]&&!S.players[r.id].alive&&Math.hypot(r.x-B.x,r.z-B.z)<1.2)return r;}return null;}
 function nearLocker(){if(amOni())return false;const c=B;for(const L of LOCKERS){const f={x:L.x+L.fx*.62,z:L.z+L.fz*.62};if(!L.busy&&Math.hypot(f.x-c.x,f.z-c.z)<1.05)return true;}return false;}
 let LKV=null;function lkOverlay(on,t){if(!LKV){LKV=document.createElement('div');LKV.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:6;display:none;background:repeating-linear-gradient(180deg,rgba(8,9,11,.96) 0 15px,rgba(8,9,11,.1) 15px 27px),radial-gradient(ellipse 60% 55% at center,transparent 40%,rgba(0,0,0,.9) 100%)';
   const b=document.createElement('div');b.id='lkBar';b.style.cssText='position:absolute;left:50%;bottom:92px;transform:translateX(-50%);width:180px;height:6px;border-radius:3px;background:rgba(255,255,255,.15);overflow:hidden';b.innerHTML='<i style="display:block;height:100%;width:0;background:#9fe8ff"></i>';LKV.appendChild(b);document.body.appendChild(LKV);}
@@ -1160,6 +1171,7 @@ function applyLang(){document.documentElement.lang=lang;document.querySelectorAl
   <p><b>居場所がバレるとき</b>：40秒ごとの<b>校内放送</b>／<b>走る</b>／形代を拾う／身代わりを操作中、放っておいた本体の<b>くしゃみ</b>。机の下では<b>しゃがむ</b>と隠れやすい。ライトを消すと見つかりにくい。</p>
   <p><b>オヨビさん（鬼）</b>：足が速く、机を飛び越え、暗闇が見える。<b>千里眼</b>（近くの本体が壁越しに見える）、<b>金縛り</b>（0.6秒ためてから、前方8mの相手を1.5秒止める。身代わりは消える）、<b>瞬歩</b>（一瞬で前へ）。身代わりをつかむと少しのあいだ動けない。</p>
   <p><b>金縛りのルール</b>：①ためる間は鬼も動けず、キィィンという予兆の音が鳴る ②<b>しゃがんでいる相手には効かない</b> ③一度かかった人は10秒間かからない ④次に使えるまで30秒。</p>
+  <p><b>鬼の目</b>：鬼には、走ったり歩いたりした生徒の青白く光る足あとが数秒見える（しゃがみ歩きなら残らない）。つかみかかると、前方の近い相手に自動で向き直る。</p>
   <p><b>仲間を助ける</b>：捕まった人の場所には名前入りの形代が残る。その上で E（スマホはボタン）を押して3秒動かずにいると、その人が復活する（1人1回まで。鬼には場所が知られる）。</p>
   <p><b>今夜の怪異</b>（ロビーで選ぶ・おまかせも可）：停電の夜／霧の夜／早足の鬼（金縛りなし）／形代まつり（身代わり5つまで）／よく鳴る放送（25秒ごと）。</p>
   <p><b>掃除用具ロッカー</b>（教室の後ろ・廊下・図書室・倉庫）：近くで E（スマホはボタン）で隠れる。外からは見えないが、鬼に扉の前でつかまれると見つかる。息が続くのは25秒まで。</p>
@@ -1170,6 +1182,7 @@ function applyLang(){document.documentElement.lang=lang;document.querySelectorAl
   <p><b>You are revealed by</b>: the <b>PA call</b> every 40 s, <b>running</b>, picking up paper dolls, and your idle body <b>sneezing</b> while you control a stand-in. <b>Crouch</b> under desks to hide. Lights off = harder to spot.</p>
   <p><b>The Caller</b> is fast, vaults desks and sees in the dark. Powers: <b>Roll Call</b> (nearby bodies through walls), <b>Hold Still</b> (after a 0.6 s charge, freezes anyone ahead within 8 m for 1.5 s and destroys stand-ins), <b>Static Step</b> (a quick blink forward). Grabbing a stand-in stuns it briefly.</p>
   <p><b>Hold Still rules</b>: (1) the demon can't move while charging and a shrill ring warns everyone nearby (2) <b>it doesn't work on crouching players</b> (3) once frozen, you're immune for 10 s (4) 30 s cooldown.</p>
+  <p><b>The Caller's eyes</b>: the Caller sees glowing blue footprints where students walked or ran for a few seconds (crouch-walking leaves none). A lunge turns toward the nearest target in front.</p>
   <p><b>Save a friend</b>: a caught student leaves a paper doll with their name. Stand on it, press E (or the button) and stay still for 3 s to bring them back (once per student; the Caller hears where).</p>
   <p><b>Tonight's anomaly</b> (pick one in the lobby, or let it surprise you): Blackout / Night of Fog / Swift Caller (no Hold Still) / Paper Doll Festival (up to 5 stand-ins) / Restless PA (every 25 s).</p>
   <p><b>Cleaning lockers</b> (back of classrooms, corridor, library, storeroom): press E (or the button) nearby to hide. You're invisible from outside, but the Caller finds you if it grabs at the door. You can only hold your breath for 25 s.</p>
@@ -1246,7 +1259,8 @@ function frame(now){HANDS.visible=false;const dt=Math.min(.05,(now-last)/1000);l
   const sprint=want&&LC.stam>0;B.spr=sprint&&!LC.ctl&&!oni?1:0;
   let sp=oni?(sprint?CFG.oniRun:CFG.oni):c.cr?CFG.crawl:sprint?CFG.sprint:CFG.walk;
   // while grabbing the demon keeps moving (a bit slower while rearing back), then lunges forward
-  if(oni&&LC.lunge!=null){LC.lunge+=dt;const W=CFG.grabWind;if(LC.lunge<W)sp*=.8;else if(LC.lunge<W+.14){const sn=Math.sin(c.yaw),cs=Math.cos(c.yaw);c.x+=-sn*4.6*dt;c.z+=-cs*4.6*dt;}else LC.lunge=null;}
+  if(oni&&LC.lunge!=null){LC.lunge+=dt;const W=CFG.grabWind;const tg=aimTarget(c);if(tg){const want=Math.atan2(-(tg.x-c.x),-(tg.z-c.z));c.yaw+=angD(want,c.yaw)*(LC.lunge<W-.06?Math.min(1,dt*9):1);}
+   if(LC.lunge<W)sp*=.8;else if(LC.lunge<W+.14){const sn=Math.sin(c.yaw),cs=Math.cos(c.yaw);c.x+=-sn*4.6*dt;c.z+=-cs*4.6*dt;}else{LC.lunge=null;send({t:'ctGo',x:+c.x.toFixed(2),z:+c.z.toFixed(2),yaw:+c.yaw.toFixed(3)});}}
   const ox=c.x,oz=c.z;
   if(!canMove){LC.vx=LC.vz=0;}
   if(canMove){const sn=Math.sin(c.yaw),cs=Math.cos(c.yaw);LC.gp=(LC.gp||0)+dt*Math.PI*2/(sprint?.67:.9);const surge=oni&&l>.1?1+.16*Math.sin(LC.gp):1;
@@ -1287,6 +1301,7 @@ function frame(now){HANDS.visible=false;const dt=Math.min(.05,(now-last)/1000);l
   if(e.dying>0)dyingTick(e,k,dt);
   else if(e.paper>0){e.paper-=dt;e.g.visible=Math.random()<.55;e.inner.scale.set(1+(.4-e.paper)*.6,Math.max(.04,e.paper/.4),1+(.4-e.paper)*.6);if(e.paper<=0)dropEnt(k);}
   if(!ENT[k])continue;
+  if(!e.oni&&!e.inLk&&!e.dying&&!e.paper&&!(e.y>.05)&&!e.cr&&spd>.4){e.fpd=(e.fpd||0)+spd*dt;if(e.fpd>.6){e.fpd=0;e.fps=-(e.fps||1);addPrint(e.x,e.z,e.yaw,e.fps);}}
   if(e.inLk){e.g.visible=false;}else if(!e.g.visible&&!e.paper)e.g.visible=true;
   if(e.label&&e.label.visible){const d=Math.hypot(e.x-cam.position.x,e.z-cam.position.z);e.label.material.opacity=clamp((14-d)/5,0,1);}
   if(e.rig){animRig(e,spd,dt);if(e.oni&&e.grabT!=null)grabPose(e,dt);if(!e.oni){if(e.label)e.label.position.y=e.cr?1.3:1.98;if(e.lensM)e.lensM.emissiveIntensity=e.fl?3:0;if(e.fl)lit.push(e);e.inner.rotation.z=e.frz?Math.sin(tt*40)*.03:0;}}
@@ -1304,7 +1319,7 @@ function frame(now){HANDS.visible=false;const dt=Math.min(.05,(now-last)/1000);l
  lit.sort((a,b)=>Math.hypot(a.x-cam.position.x,a.z-cam.position.z)-Math.hypot(b.x-cam.position.x,b.z-cam.position.z));
  spotPool.forEach((s,i)=>{const e=lit[i];if(!e){s.intensity=0;return;}s.intensity=1;const y=e.cr?.7:1.1;s.position.set(e.x+Math.cos(e.yaw)*.18-Math.sin(e.yaw)*.3,y,e.z-Math.sin(e.yaw)*.18-Math.cos(e.yaw)*.3);s.target.position.set(e.x-Math.sin(e.yaw)*5,y-.6+Math.sin(e.tpitch||0)*4,e.z-Math.cos(e.yaw)*5);});
  for(let i=marks.length-1;i>=0;i--){const m=marks[i];m.t-=dt;m.sp.material.opacity=Math.min(1,m.t/m.d*1.5)*(.7+.3*Math.sin(tt*10));if(m.t<=0){scene.remove(m.sp);marks.splice(i,1);}}
- dollsTick(dt);scrapsTick(dt);LOCKERS.forEach((L,i)=>L.piv.visible=LC.inLk!==i);for(const L of LOCKERS){if(L.t>0){L.t-=dt;}const tgt=L.t>0?L.peak||.9:0;L.open+=(tgt-L.open)*Math.min(1,dt*(tgt>L.open?14:5));L.piv.rotation.y=Math.atan2(L.fx,L.fz)-L.open;}for(let i=puffs.length-1;i>=0;i--){const p=puffs[i];p.t+=dt;p.m.position.addScaledVector(p.v,dt);p.m.material.opacity=Math.max(0,.7-p.t*.8);if(p.t>.9){scene.remove(p.m);puffs.splice(i,1);}}
+ dollsTick(dt);scrapsTick(dt);printsTick(dt);LOCKERS.forEach((L,i)=>L.piv.visible=LC.inLk!==i);for(const L of LOCKERS){if(L.t>0){L.t-=dt;}const tgt=L.t>0?L.peak||.9:0;L.open+=(tgt-L.open)*Math.min(1,dt*(tgt>L.open?14:5));L.piv.rotation.y=Math.atan2(L.fx,L.fz)-L.open;}for(let i=puffs.length-1;i>=0;i--){const p=puffs[i];p.t+=dt;p.m.position.addScaledVector(p.v,dt);p.m.material.opacity=Math.max(0,.7-p.t*.8);if(p.t>.9){scene.remove(p.m);puffs.splice(i,1);}}
  for(let i=waves.length-1;i>=0;i--){const w=waves[i];w.t+=dt;w.m.scale.setScalar(1+w.t*24);w.m.material.opacity=Math.max(0,.7-w.t*1.4);if(w.t>.5){scene.remove(w.m);waves.splice(i,1);}}
  for(const k in itemMeshes){const g=itemMeshes[k];g.rotation.y+=dt*1.5;g.position.y=.55+Math.sin(tt*2+ +k)*.05;}
  hallLamp.intensity=(Math.sin(tt*13)+Math.sin(tt*4.1)>1.2)?.9:0;hallTube.material.emissiveIntensity=hallLamp.intensity;
