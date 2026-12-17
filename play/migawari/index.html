@@ -118,6 +118,7 @@ input[type=range]{width:100%;padding:0;accent-color:#7fe3ff}
   <div class="field"><label for="vol"><span data-t="音量|Volume">音量</span> <span id="volV"></span></label><input type="range" id="vol" min="0" max="100" step="1"></div>
   <div class="field"><label for="sens"><span data-t="視点の速さ|Look sensitivity">視点の速さ</span> <span id="sensV"></span></label><input type="range" id="sens" min="20" max="250" step="5"></div>
   <div class="field"><label data-t="画質|Graphics">画質</label><div class="row"><button class="btn" data-q="high" data-t="きれい|High">きれい</button><button class="btn" data-q="low" data-t="軽い（古いスマホ向け）|Fast (older phones)">軽い（古いスマホ向け）</button></div></div>
+  <div class="field"><label data-t="放送の声（読み上げ）|PA voice (read aloud)">放送の声（読み上げ）</label><div class="row"><button class="btn" data-pv="1" data-t="あり|On">あり</button><button class="btn" data-pv="0" data-t="なし|Off">なし</button></div></div>
   <div class="row" style="justify-content:space-between;margin-top:14px"><button class="btn" id="tipReset" data-t="ヒントをもう一度見る|Show tips again">ヒントをもう一度見る</button><button class="btn main" id="resume" data-t="つづける|Continue">つづける</button></div>
  </div>
 </div>
@@ -220,7 +221,7 @@ const COLORS=['#3a8ee8','#f2c230','#3ac46a','#c06cf0','#f28c30','#5fe0d0','#ff7a
 const CFG={hide:30,hunt:180,cast:40,maxP:8,lkMax:25,chg:2,chgMax:3,frz:1.5,frzWind:.6,frzImm:10,frzRange:8,jv:4.6,grav:12,stun:1.6,sense:4,cd:{1:26,2:30,3:7},items:7,walk:2.4,sprint:3.9,crawl:1.15,oni:2.65,oniRun:4.15,grabWind:.32,grabHold:1.5,grabMiss:.85};
 if(QS.get('fast')){CFG.hide=+QS.get('fast')||6;CFG.hunt=+(QS.get('hunt')||70);CFG.cast=18;}
 const pick=a=>a[Math.random()*a.length|0];
-const SET={vol:.9,sens:1,q:isTouch?'low':'high'};try{Object.assign(SET,JSON.parse(localStorage.getItem('migawari-set')||'{}'));}catch(e){}
+const SET={vol:.9,sens:1,q:isTouch?'low':'high',paVoice:true};try{Object.assign(SET,JSON.parse(localStorage.getItem('migawari-set')||'{}'));}catch(e){}
 const saveSet=()=>{try{localStorage.setItem('migawari-set',JSON.stringify(SET));}catch(e){}};
 const DIFF={easy:{see:.72,react:1.25,ab:.45,sp:.86},normal:{see:1,react:.7,ab:1,sp:.95},hard:{see:1.25,react:.35,ab:1.7,sp:1.02}};let DF=DIFF.normal;
 let PAUSED=false;
@@ -794,6 +795,10 @@ function toggleLocker(id){if(S.phase!=='hide'&&S.phase!=='hunt')return;const p=H
  if((HS.lkCd[id]||0)>0)return;let bi=-1,bd=1.05;LOCKERS.forEach((L,i)=>{if(L.occ)return;const f=lkFront(L),d=Math.hypot(f.x-p.x,f.z-p.z);if(d<bd){bd=d;bi=i;}});if(bi<0)return;
  const L=LOCKERS[bi];L.occ=id;HS.lk[id]=bi;HS.lkT[id]=0;p.x=L.x;p.z=L.z;p.yaw=Math.atan2(-L.fx,-L.fz);p.cr=0;p.fl=0;sendTo(id,{t:'lkIn',i:bi});bcast({t:'lkfx',i:bi,k:'in'});}
 function exitLocker(id,forced){const i=HS.lk[id];if(i==null)return;delete HS.lk[id];const L=LOCKERS[i];L.occ=null;const p=HS.pos[id],f=lkFront(L);if(p){p.x=f.x+L.fx*.1;p.z=f.z+L.fz*.1;}HS.lkCd[id]=2;sendTo(id,{t:'lkOut',x:f.x+L.fx*.1,z:f.z+L.fz*.1,forced:!!forced});bcast({t:'lkfx',i,k:'in'});}
+// where someone is, in the words the PA uses
+function areaOf(x,z){if(z>2)return 'staff';if(x<-9.6)return 'balcony';if(x<-1.6){const r=z>-10.5?1:z>-22?2:3;return 'room'+r;}
+ if(x>1.6){return z>-13?'library':z>-25?'science':'store';}return 'hall';}
+function areaName(a){return ({staff:TR('職員室','the staff room'),balcony:TR('ベランダ','the balcony'),room1:TR('1年1組','class 1-1'),room2:TR('1年2組','class 1-2'),room3:TR('1年3組','class 1-3'),library:TR('図書室','the library'),science:TR('理科室','the science room'),store:TR('倉庫','the storeroom'),hall:TR('廊下','the corridor')})[a]||TR('校舎のどこか','somewhere in the school');}
 function runnerBodies(){return Object.keys(S.players).filter(k=>k!==S.oni&&alive(k)&&HS.pos[k]);}
 function hostDecoy(id){if((S.phase!=='hide'&&S.phase!=='hunt')||id===S.oni||!alive(id))return;if((HS.ch[id]||0)<=0||HS.frz[id]>0){sendTo(id,{t:'decoyR',ok:0});return;}
  const p=HS.pos[id];if(!p)return;const did='d'+(HS.nextDid++);const q={x:p.x-Math.sin(p.yaw)*.45,z:p.z-Math.cos(p.yaw)*.45};solve(q,.28,'run');
@@ -842,7 +847,7 @@ function hostTick(dt){
  else if(S.phase==='hunt'){
   if(HS.timer<=0){hostEnd('run','time');return;}
   HS.castT-=dt;if(!HS.soon&&HS.castT<=4){HS.soon=true;bcast({t:'castSoon'});}
-  if(HS.castT<=0){HS.castT=CFG.cast;HS.soon=false;const pts=runnerBodies().map(r=>[HS.pos[r].x,HS.pos[r].z]);bcast({t:'cast'});oniPing(pts,'cast',3.2);}
+  if(HS.castT<=0){HS.castT=CFG.cast;HS.soon=false;const pts=runnerBodies().map(r=>[HS.pos[r].x,HS.pos[r].z]);bcast({t:'cast',who:runnerBodies().map(r=>[r,areaOf(HS.pos[r].x,HS.pos[r].z)])});oniPing(pts,'cast',3.2);}
   for(const r of runnerBodies()){const p=HS.pos[r];
    // running footsteps give you away
    HS.runT[r]=(HS.runT[r]||0)-dt;if(p.spr&&p.mv>.04&&HS.runT[r]<=0){HS.runT[r]=1.1;oniPing([[p.x,p.z]],'run',1.2);}
@@ -939,7 +944,7 @@ function clientRecv(m){switch(m.t){
  case 'abR':LC.cd[m.k]=m.cd;if(m.k===3)doDash();hud();break;
  case 'ping':for(const q of m.pts)addMark(q[0],q[1],m.k,m.dur);if(amOni()){if(m.k==='cast')feed(TR('放送が全員の居場所を読み上げた','The PA announced where everyone is'),'gold');if(m.k==='sneeze')feed(TR('くしゃみが聞こえた','You heard a sneeze'),'gold');if(m.k==='item')feed(TR('形代を拾う音がした','Someone picked up a paper doll'),'gold');if(m.k==='sense'&&!m.pts.length)feed(TR('近くには誰もいない','Nobody nearby'),'');}break;
  case 'castSoon':if(!amOni())tip('r4','放送が鳴ると、本体の位置が鬼にバレる。鳴ったら場所を変えよう','When the PA call plays, the Caller learns where your body is. Move after it.');if(!amOni())banner(TR('まもなく校内放送。居場所がバレる…！','An announcement is coming. You\'ll be revealed…!'),2.5);$('#castPill').classList.add('soon');break;
- case 'cast':SND.cast();$('#castPill').classList.remove('soon');if(!amOni())feed(TR('校内放送があなたの居場所を読み上げた','The PA just announced where you are'),'red');break;
+ case 'cast':SND.cast();if(m.who)setTimeout(()=>speakPA(m.who),1300);$('#castPill').classList.remove('soon');if(!amOni())feed(TR('校内放送があなたの居場所を読み上げた','The PA just announced where you are'),'red');break;
  case 'sneeze':SND.sneeze(m.x,m.z);if(m.id===S.me)tip('r5','身代わりを操作している間、本体はときどきくしゃみをする。長く放っておかないように','While you control a decoy, your body sometimes sneezes. Don\'t leave it alone too long.');if(m.id===S.me)feed(TR('本体がくしゃみをした！ 鬼に聞こえたかも','Your body sneezed! The Caller may have heard'),'red');break;
  case 'got':S.ch=m.ch;SND.item();feed(TR('形代を拾った（身代わり+1）。でも気づかれたかも','Paper doll found (+1 stand-in). The Caller may have noticed'),'cy');hud();break;
  case 'items':S.items=m.items;syncItems();break;
@@ -1024,6 +1029,14 @@ let LKV=null;function lkOverlay(on,t){if(!LKV){LKV=document.createElement('div')
   const b=document.createElement('div');b.id='lkBar';b.style.cssText='position:absolute;left:50%;bottom:92px;transform:translateX(-50%);width:180px;height:6px;border-radius:3px;background:rgba(255,255,255,.15);overflow:hidden';b.innerHTML='<i style="display:block;height:100%;width:0;background:#9fe8ff"></i>';LKV.appendChild(b);document.body.appendChild(LKV);}
  LKV.style.display=on?'block':'none';if(on){const f=Math.min(1,t/CFG.lkMax);const i=LKV.querySelector('i');i.style.width=(100-f*100)+'%';i.style.background=f>.7?'#ff7060':'#9fe8ff';}
  const lb=$('#lkBtn');if(lb){const show=!amOni()&&S.players[S.me]&&S.players[S.me].alive&&(S.phase==='hide'||S.phase==='hunt')&&!LC.ctl&&(on||nearLocker());lb.hidden=!show;const ky=isTouch?'':TR('（E）',' (E)');lb.textContent=(on?TR('ロッカーから出る','Leave locker'):TR('ロッカーに隠れる','Hide in locker'))+ky;}}
+// the PA reads names and places aloud with the browser's own voice (Settings can turn it off)
+let PAV=null;function paVoice(){if(!('speechSynthesis' in window))return null;const vs=speechSynthesis.getVoices();const want=lang==='en'?'en':'ja';return vs.find(v=>v.lang&&v.lang.toLowerCase().startsWith(want))||null;}
+function speakPA(who){if(SET.paVoice===false||!('speechSynthesis' in window)||!who||!who.length)return;try{speechSynthesis.cancel();
+ const by={};who.forEach(([id,a])=>{(by[a]=by[a]||[]).push(id);});
+ let txt=lang==='en'?'Attention, please. ':'呼び出しを、いたします。';
+ for(const a in by){const ns=by[a].map(id=>pn(id).replace(/^CPU\s*/,''));txt+=lang==='en'?`${ns.join(', ')}, in ${areaName(a)}. `:`${ns.map(n=>n+'さん').join('、')}。${areaName(a)}に、いますね。`;}
+ txt+=lang==='en'?'Please stay where you are.':'そのまま、お待ちください。';
+ const u=new SpeechSynthesisUtterance(txt);const v=paVoice();if(v)u.voice=v;u.lang=lang==='en'?'en-US':'ja-JP';u.rate=.82;u.pitch=.55;u.volume=Math.min(1,SET.vol*.9);speechSynthesis.speak(u);}catch(e){}}
 function act(k){initAudio();if(S.phase!=='hide'&&S.phase!=='hunt')return;const me=S.players[S.me];if(!me||!me.alive){nextSpec();return;}
  if(amOni()){if(k==='ct')send({t:'catch'});if(k.startsWith('ab')){const n=+k[2];if(LC.cd[n]>0||S.phase!=='hunt'||LC.stun>0)return;send({t:'ab',k:n});}return;}
  const c=cur();
@@ -1041,7 +1054,7 @@ function act(k){initAudio();if(S.phase!=='hide'&&S.phase!=='hunt')return;const m
   LC.ctl=nx;feed(nx?TR('身代わりに切り替えた','Switched to a stand-in'):TR('本体に戻った','Back to your body'),'cy');}
  hud();}
 function doDash(){const c=B;const fx=-Math.sin(c.yaw),fz=-Math.cos(c.yaw);for(let i=0;i<32;i++){c.x+=fx*.2;c.z+=fz*.2;solve(c,.3,'oni');}SND.dash();}
-function onEnd(m){S.phase='end';S.players=m.players;showLayer('end');hudOff();$('#blind').classList.remove('on');try{document.exitPointerLock&&document.exitPointerLock();}catch(e){}if(grain)grain.uniforms.g.value=0;applyNV();
+function onEnd(m){try{speechSynthesis.cancel();}catch(e){}S.phase='end';S.players=m.players;showLayer('end');hudOff();$('#blind').classList.remove('on');try{document.exitPointerLock&&document.exitPointerLock();}catch(e){}if(grain)grain.uniforms.g.value=0;applyNV();
  const iWin=(m.win==='oni')===(S.me===m.oni);
  $('#endSub').textContent=iWin?TR('あなたの勝ち','You win'):TR('あなたの負け','You lose');
  $('#endTitle').textContent=m.win==='oni'?TR('オヨビさんの勝ち','The Caller wins'):TR('朝が来た！','Morning came!');
@@ -1156,7 +1169,8 @@ const K=(pc,tc)=>isTouch?tc:pc;
 function tip(k,ja,en){if(TIPS[k])return;TIPS[k]=1;try{localStorage.setItem('migawari-tips',JSON.stringify(TIPS));}catch(e){}tipQ.push(TR(ja,en));}
 function openSettings(){const playing=S.phase==='hide'||S.phase==='hunt';$('#settings').classList.add('on');PAUSED=!!(S.solo&&playing);$('#pauseNote').hidden=!PAUSED;syncSet();try{document.exitPointerLock&&document.exitPointerLock();}catch(e){}}
 function closeSettings(){$('#settings').classList.remove('on');PAUSED=false;hLast=performance.now();if(!isTouch&&!lockFail&&(S.phase==='hide'||S.phase==='hunt')){try{const p=cv.requestPointerLock&&cv.requestPointerLock();if(p&&p.catch)p.catch(()=>{});}catch(e){}}}
-function syncSet(){$('#vol').value=Math.round(SET.vol*100);$('#volV').textContent=Math.round(SET.vol*100);$('#sens').value=Math.round(SET.sens*100);$('#sensV').textContent=SET.sens.toFixed(2)+'×';document.querySelectorAll('[data-q]').forEach(b=>b.classList.toggle('main',b.dataset.q===SET.q));}
+function syncSet(){document.querySelectorAll('[data-pv]').forEach(b=>b.classList.toggle('main',(b.dataset.pv==='1')===(SET.paVoice!==false)));$('#vol').value=Math.round(SET.vol*100);$('#volV').textContent=Math.round(SET.vol*100);$('#sens').value=Math.round(SET.sens*100);$('#sensV').textContent=SET.sens.toFixed(2)+'×';document.querySelectorAll('[data-q]').forEach(b=>b.classList.toggle('main',b.dataset.q===SET.q));}
+document.querySelectorAll('[data-pv]').forEach(b=>b.onclick=()=>{SET.paVoice=b.dataset.pv==='1';saveSet();syncSet();});
 $('#gearBtn').onclick=openSettings;$('#resume').onclick=closeSettings;
 $('#vol').oninput=e=>{SET.vol=e.target.value/100;if(master)master.gain.value=SET.vol;saveSet();syncSet();};
 $('#sens').oninput=e=>{SET.sens=e.target.value/100;saveSet();syncSet();};
