@@ -101,6 +101,15 @@ input[type=range]{width:100%;padding:0;accent-color:#7fe3ff}
 #end .card{text-align:center}
 #endTitle{font-family:"Klee One",serif;font-size:clamp(34px,8vw,54px);line-height:1.15;margin:6px 0}
 .rep{display:grid;gap:4px;margin:12px 0;padding:12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--line);text-align:left}
+/* narrow / portrait phones: stack the HUD so nothing overlaps */
+@media (max-width:640px){
+ .topbar{top:8px;right:8px;gap:6px}.topbar .chip{padding:5px 9px;font-size:12px}#gearBtn span{display:none}
+ .layer>.card{margin-top:44px}
+ #topC{left:8px;transform:none;top:8px;gap:5px}#topC .pill{padding:4px 8px;font-size:12px}#timer{font-size:16px}
+ #left{top:46px;left:8px;gap:4px}#left .pill{padding:4px 9px;font-size:12px}
+ #feed{top:46px;right:8px;max-width:52vw}#feed>*{font-size:12px}
+ .touch #tip{top:150px;font-size:13px;padding:8px 12px}
+}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .recstats{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px;margin:6px 0 12px}.recstats div{display:flex;flex-direction:column;align-items:flex-start;padding:6px 10px;border-radius:10px;background:rgba(255,255,255,.05)}.recstats b{font-size:18px}.newtitle{margin-top:10px;padding:8px 12px;border-radius:10px;background:rgba(255,200,90,.14);color:#ffd27a;font-weight:700;animation:nt 1.2s ease-out}@keyframes nt{0%{transform:scale(.7);opacity:0}60%{transform:scale(1.06);opacity:1}100%{transform:scale(1)}}
 .awards{display:grid;gap:6px;margin:10px 0 2px}.aw{display:grid;grid-template-columns:28px auto 1fr;gap:2px 8px;align-items:baseline;padding:6px 10px;border-radius:10px;background:rgba(255,255,255,.05);text-align:left}.aw .ai{grid-row:span 2;font-size:20px}.aw .at{font-size:12px;opacity:.75}.aw b{grid-column:3}.aw .small{grid-column:2/4}
@@ -666,7 +675,7 @@ const HANDS=new THREE.Group();cam.add(HANDS);HANDS.visible=false;
 // pose targets from the grab timeline; everything eases toward them so motion has weight
 function handsTick(dt,moving,force){const show=force||amOni()&&(S.phase==='hunt'||S.phase==='hide')&&S.players[S.me]&&S.players[S.me].alive;HANDS.visible=!!show;if(!show){if(cam.fov!==72){cam.fov=72;cam.updateProjectionMatrix();}return;}
  LC.ga=(LC.ga==null?9:LC.ga)+dt;const W=CFG.grabWind,t=LC.ga,k=LC.gaK,now=performance.now()/1000;LC.hw=(LC.hw||0)+dt*(moving?7.5:0);
- let P={x:.24,y:-.31,z:-.47,rx:.14,ry:.12,rz:.15,wx:.28,curl:.1,spread:.12,shake:.0015},rate=7,fov=72;
+ let P={x:.24,y:-.33,z:-.47,rx:.26,ry:.12,rz:.15,wx:.02,curl:.12,spread:.14,shake:.0015},rate=7,fov=72;
  if(t<W){const u=t/W;P={x:.34,y:-.26,z:-.28,rx:.35,ry:.3,rz:.15,wx:-.55,curl:-.2,spread:.22,shake:.004+.004*u};rate=14;fov=72-2*u;}// rear back, fingers splayed
  else if(t<W+.13){P={x:.22,y:-.27,z:-.44,rx:.38,ry:-.12,rz:.4,wx:-.3,curl:.2,spread:.3,shake:0};rate=42;fov=79;}// lunge
  else{const hold=k==='hold'?CFG.grabHold:k==='miss'?CFG.grabMiss:.3;const u=clamp((t-W-.13)/hold,0,1);
@@ -1170,7 +1179,7 @@ function renderRecs(){const r=REC,pct=r.games?Math.round(r.wins/r.games*100):0;
  const n=TITLES.filter(t=>r.titles[t[0]]).length;
  $('#recTitles').innerHTML=`<div class="dim small" style="text-align:left">${TR('称号','Titles')} ${n}/${TITLES.length}</div>`+TITLES.map(t=>{const on=!!r.titles[t[0]];return `<div class="aw" style="${on?'':'opacity:.45'}"><span class="ai">${on?t[1]:'？'}</span><span class="at">${on?TR(t[2],t[3]):'？？？'}</span><b></b><span class="dim small">${TR(t[4],t[5])}</span></div>`;}).join('');}
 function applyLang(){document.documentElement.lang=lang;document.querySelectorAll('[data-t]').forEach(e=>{const [j,en]=e.dataset.t.split('|');e.textContent=TR(j,en);});
- $('#langBtn').textContent=lang==='en'?'日本語':'English';$('#name').placeholder=TR('例：たなか','e.g. Alex');
+ $('#langBtn').textContent=innerWidth<=640?(lang==='en'?'日本':'EN'):(lang==='en'?'日本語':'English');$('#name').placeholder=TR('例：たなか','e.g. Alex');
  $('#rulesBody').innerHTML=TR(
  `<p class="small" style="margin:0 0 8px">夜見坂高校の怪談「0時の呼び出し」。校内放送で名前を呼ばれた生徒は、夜の校舎に閉じ込められる。白い面の鬼「オヨビさん」に名前を呼ばれず、朝6時のチャイムまで隠れきれば帰れる。</p>
   <p><b>生徒</b>：3分間（朝6時まで）隠れきる。<b>止まっているとき</b>に<b>形代</b>へ名前を移して、自分そっくりの<b>身代わり</b>を出せる（Q）。出すと視点が身代わりに移り、操作できる。<b>切替（Tab・E）</b>で本体と行き来。手を離した身代わりは勝手に歩き回る。身代わりは最初2体、校舎に落ちている<b>形代</b>を拾うと増える。</p>
