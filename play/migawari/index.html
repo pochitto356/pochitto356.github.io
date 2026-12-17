@@ -108,6 +108,7 @@ input[type=range]{width:100%;padding:0;accent-color:#7fe3ff}
 <body>
 <div id="game" style="position:fixed;inset:0"></div>
 <div id="vign"></div>
+<button class="btn" id="lkBtn" hidden style="position:fixed;left:50%;bottom:150px;transform:translateX(-50%);z-index:9" onclick="act('lk')">ロッカーに隠れる（E）</button>
 <div class="topbar"><button class="chip" id="gearBtn" aria-label="設定">⚙ <span data-t="設定|Settings">設定</span></button><button class="chip" id="langBtn">English</button></div>
 <div class="layer" id="settings" style="z-index:30">
  <div class="card" style="width:min(440px,100%)">
@@ -205,7 +206,7 @@ const TR=(ja,en)=>lang==='en'?en:ja;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const isTouch=matchMedia('(pointer:coarse)').matches;if(isTouch)document.body.classList.add('touch');
 const COLORS=['#3a8ee8','#f2c230','#3ac46a','#c06cf0','#f28c30','#5fe0d0','#ff7ab0','#e8e8e8'];
-const CFG={hide:30,hunt:180,cast:40,maxP:8,chg:2,chgMax:3,frz:1.5,frzWind:.6,frzImm:10,frzRange:8,jv:4.6,grav:12,stun:1.6,sense:4,cd:{1:26,2:30,3:7},items:7,walk:2.4,sprint:3.9,crawl:1.15,oni:2.65,oniRun:4.15,grabWind:.32,grabHold:1.5,grabMiss:.85};
+const CFG={hide:30,hunt:180,cast:40,maxP:8,lkMax:25,chg:2,chgMax:3,frz:1.5,frzWind:.6,frzImm:10,frzRange:8,jv:4.6,grav:12,stun:1.6,sense:4,cd:{1:26,2:30,3:7},items:7,walk:2.4,sprint:3.9,crawl:1.15,oni:2.65,oniRun:4.15,grabWind:.32,grabHold:1.5,grabMiss:.85};
 if(QS.get('fast')){CFG.hide=+QS.get('fast')||6;CFG.hunt=+(QS.get('hunt')||70);CFG.cast=18;}
 const pick=a=>a[Math.random()*a.length|0];
 const SET={vol:.9,sens:1,q:isTouch?'low':'high'};try{Object.assign(SET,JSON.parse(localStorage.getItem('migawari-set')||'{}'));}catch(e){}
@@ -330,6 +331,19 @@ solid(-9.4,-34.8,-8.4,-33.2,'hi',M.tile,2.2);
 solid(1.25,-17.4,1.6,-16.6,'hi',M.red,1.4);
 solid(1.1,-27.3,1.6,-26.7,'hi',M.locker,1.9);
 solid(-1.6,-35.9,-.9,-35.2,'lo',M.wood,.75);
+// ---- cleaning lockers you can hide in (front = direction the door faces) ----
+const LOCKERS=[];
+const lockTex=tex(128,256,(g,w,h)=>{g.fillStyle='#6f7a80';g.fillRect(0,0,w,h);g.fillStyle='rgba(0,0,0,.25)';g.fillRect(0,0,w,3);g.fillRect(0,h-3,w,3);
+ for(let i=0;i<6;i++){g.fillStyle='#14181b';g.fillRect(24,22+i*12,80,5);g.fillStyle='rgba(255,255,255,.15)';g.fillRect(24,27+i*12,80,1);}
+ g.fillStyle='#2a2f33';g.fillRect(100,120,8,26);g.fillStyle='rgba(255,255,255,.08)';for(let i=0;i<40;i++)g.fillRect(Math.random()*w,Math.random()*h,1+Math.random()*3,1);});
+const lockDoorM=new THREE.MeshStandardMaterial({map:lockTex,roughness:.55,metalness:.35});
+function addLocker(cx,cz,fx,fz,make){if(make){const b=new THREE.Mesh(new THREE.BoxGeometry(.6,1.9,.6),M.locker);b.position.set(cx,.95,cz);scene.add(b);COL.push({x1:cx-.3,z1:cz-.3,x2:cx+.3,z2:cz+.3,k:'hi'});}
+ // hinged door on the front face
+ const piv=new THREE.Group();const sx=-fz,sz=fx;piv.position.set(cx+fx*.305+sx*.27,0,cz+fz*.305+sz*.27);piv.rotation.y=Math.atan2(fx,fz);scene.add(piv);
+ const d=new THREE.Mesh(new THREE.BoxGeometry(.54,1.78,.02),lockDoorM);d.position.set(.27,.93,.01);piv.add(d);
+ LOCKERS.push({x:cx,z:cz,fx,fz,occ:null,piv,open:0,t:0});}
+ROOMS.forEach(T=>addLocker(-9.15,T-8.65,1,0,false));
+addLocker(1.35,-27,-1,0,false);
 // ---- east wing ----
 M.books=std({map:tex(512,256,(g,w,h)=>{g.fillStyle='#2a1d12';g.fillRect(0,0,w,h);const C=['#6b2420','#2a3f5c','#3d5a33','#7a6a3a','#4a2f4f','#8a7f6b','#24403f','#5c3a1e','#a59c86'];
  for(let r=0;r<4;r++){const y0=r*h/4+4,y1=(r+1)*h/4-6;let x=4;while(x<w-6){const bw=5+Math.random()*9,bh=(y1-y0)*(.7+Math.random()*.3);g.fillStyle=C[Math.random()*C.length|0];g.fillRect(x,y1-bh,bw,bh);g.fillStyle='rgba(255,255,255,.12)';g.fillRect(x+1,y1-bh+6,bw-2,2);x+=bw+.6+(Math.random()<.08?10:0);}g.fillStyle='#4a3420';g.fillRect(0,y1,w,6);}})});M.books.name='books';
@@ -358,6 +372,7 @@ solid(3.2,-32,5.2,-30.6,'hi',M.wood,1.8);shelf(6.8,-32.6,8.4,-29.6,2);solid(9.8,
 solid(3,-35.8,6,-34,'lo',M.dark,.45);hideLo(7.2,-35.4,9.4,-34.2,M.wood,.75);
 {const nm=['図書室','理科室','倉庫'];[-2.4,-14.6,-29].forEach((z,i)=>{const s=tex(256,80,(g,w,h)=>{g.fillStyle='#f4f1e6';g.fillRect(0,0,w,h);g.strokeStyle='#333';g.lineWidth=6;g.strokeRect(3,3,w-6,h-6);g.fillStyle='#1d1d1d';g.font='bold 46px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(nm[i],w/2,h/2+2);});
  const sp=mbox(.03,.2,.62,std({color:0xf4f1e6}),1.48,2.45,z-1.1);sp.material=[std({color:0xf4f1e6}),std({map:s}),std({color:0xf4f1e6}),std({color:0xf4f1e6}),std({color:0xf4f1e6}),std({color:0xf4f1e6})];});}
+addLocker(3.6,-12.65,0,1,true);addLocker(11.15,-35.6,-1,0,true);
 // exit signs + a few dim lights
 function exitSign(x,y,z,ry){const t=tex(256,96,(g,w,h)=>{g.fillStyle='#1e9b55';g.fillRect(0,0,w,h);g.fillStyle='#fff';g.font='bold 40px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('非常口',w/2,h/2+2);});plane(.6,.22,basic({map:t}),x,y,z,ry);const l=new THREE.PointLight(0x2bd06e,.55,4.5);l.position.set(x,y-.2,z);scene.add(l);}
 exitSign(0,2.5,-35.88,0);exitSign(11.48,2.5,-6,-Math.PI/2);exitSign(11.48,2.5,-30.5,-Math.PI/2);exitSign(-11.88,2.5,.5,Math.PI/2);exitSign(-11.88,2.5,-34,Math.PI/2);
@@ -424,6 +439,7 @@ ROOMS.forEach(T=>{DESKS.filter(d=>d[1]<=T&&d[1]>T-9).forEach(([x,z])=>SPOTS.push
 SPOTS.push({x:-11.6,z:-1.5,cr:1},{x:-11.6,z:-31.4,cr:1},{x:-11.4,z:1.1,cr:1},{x:-11.4,z:-35.4,cr:1},{x:-2,z:-35.4,cr:1},{x:-8.8,z:.05,cr:1},{x:-4.6,z:.05,cr:1},{x:1.2,z:-27.8,cr:1},{x:1.2,z:-16.2,cr:1},{x:-11.5,z:-11,cr:1},{x:-11.5,z:-22,cr:1});
 HIDE.forEach(h=>{if(h.x1>1.6)SPOTS.push({x:(h.x1+h.x2)/2,z:(h.z1+h.z2)/2,cr:1});});
 SPOTS.push({x:11,z:-5.45,cr:1},{x:11,z:-7.75,cr:1},{x:4.9,z:-12.1,cr:1},{x:11,z:-22.5,cr:1},{x:5.6,z:-28.8,cr:1},{x:9.1,z:-29.6,cr:1},{x:2.4,z:-33.2,cr:1},{x:11,z:-35.2,cr:1});
+LOCKERS.forEach(L=>SPOTS.push({x:L.x+L.fx*.62,z:L.z+L.fz*.62,cr:0,lk:1}));
 ISPOTS.push({x:4,z:-11.8},{x:10.9,z:-2.6},{x:5.8,z:-18.1},{x:10.4,z:-23.8},{x:5.6,z:-33.3},{x:10.6,z:-29.8},{x:-10.8,z:-6},{x:-10.8,z:-17},{x:-10.8,z:-28},{x:-7,z:1},{x:-7,z:-34.6},{x:1,z:-9},{x:1,z:-21},{x:-1,z:-33});
 
 /* ================= avatars ================= */
@@ -649,6 +665,7 @@ function handsTick(dt,moving,force){const show=force||amOni()&&(S.phase==='hunt'
 const SND={
  bells(fs,gap,v){if(!ac)return;let t=ac.currentTime+.03;fs.forEach(f=>{[[1,1],[2.76,.35],[5.4,.15]].forEach(([m,a])=>tone(master,t,f*m,1.6/Math.sqrt(m),v*a));t+=gap;});},
  cast(){this.bells([329.63,261.63,293.66,196],.5,.17);},
+ creak(x,z,hard){if(!ac)return;const p=pan(x,1.2,z),t=ac.currentTime;tone(p,t,hard?220:300,hard?.35:.45,.1,'sawtooth',hard?120:260);noise(p,t,hard?.3:.2,600,2400,2,hard?.5:.25);if(hard)tone(p,t+.02,70,.3,.4,'square',50);},
  whoosh(x,z){if(!ac)return;const p=pan(x,1.4,z),t=ac.currentTime;noise(p,t,.28,500,2600,1.2,.55);tone(p,t+.05,180,.2,.12,'sawtooth',90);},
  sneeze(x,z){if(!ac)return;const p=pan(x,1.2,z),t=ac.currentTime;noise(p,t,.25,900,1600,2,.25);noise(p,t+.32,.35,3000,1200,1.2,.9);tone(p,t+.32,240,.25,.25,'sawtooth',140);},
  pop(x,z){if(!ac)return;const p=pan(x,1,z),t=ac.currentTime;noise(p,t,.5,2500,300,.8,.8);tone(p,t,520,.35,.3,'triangle',90);},
@@ -733,7 +750,7 @@ function addBot(){if(!S.host||S.phase!=='lobby'||Object.keys(S.players).length>=
 function rmBot(){if(!S.host||S.phase!=='lobby')return;const b=Object.keys(S.players).filter(k=>S.players[k].bot).pop();if(!b)return;delete S.players[b];bcast({t:'lobby',players:pubPlayers(),oniPick:S.oniPick,diff:S.diff});}
 function hostRecv(m,id){const P=S.players[id];if(!P)return;
  switch(m.t){
- case 'st':{if(S.phase!=='hide'&&S.phase!=='hunt')return;if(!P.alive)return;const b=m.b;if(Array.isArray(b)){const p=HS.pos[id]||(HS.pos[id]={});const ox=p.x,oz=p.z;if(!(HS.frz[id]>0)&&!(id===S.oni&&HS.stun>0)){p.x=+b[0];p.z=+b[1];}p.yaw=+b[2];p.pitch=+b[3];p.cr=b[4]?1:0;p.fl=b[5]?1:0;p.spr=b[6]?1:0;p.jy=clamp(+b[7]||0,0,1.2);p.mv=ox!=null?Math.hypot(p.x-ox,p.z-oz):0;p.ctl=!!m.d;}
+ case 'st':{if(S.phase!=='hide'&&S.phase!=='hunt')return;if(!P.alive)return;const b=m.b;if(Array.isArray(b)){const p=HS.pos[id]||(HS.pos[id]={});const ox=p.x,oz=p.z;if(!(HS.frz[id]>0)&&!(id===S.oni&&HS.stun>0)&&HS.lk[id]==null){p.x=+b[0];p.z=+b[1];}p.yaw=+b[2];p.pitch=+b[3];p.cr=b[4]?1:0;p.fl=b[5]?1:0;p.spr=b[6]?1:0;p.jy=clamp(+b[7]||0,0,1.2);p.mv=ox!=null?Math.hypot(p.x-ox,p.z-oz):0;p.ctl=!!m.d;}
   if(m.d&&Array.isArray(m.d)){const d=HS.dec[m.d[0]];if(d&&d.o===id){d.x=+m.d[1];d.z=+m.d[2];d.yaw=+m.d[3];d.pitch=+m.d[4];d.cr=m.d[5]?1:0;d.fl=m.d[6]?1:0;d.jy=clamp(+m.d[7]||0,0,1.2);d.ctl=true;for(const k in HS.dec)if(k!==m.d[0]&&HS.dec[k].o===id)HS.dec[k].ctl=false;}}
   else for(const k in HS.dec)if(HS.dec[k].o===id)HS.dec[k].ctl=false;
   return;}
@@ -741,7 +758,8 @@ function hostRecv(m,id){const P=S.players[id];if(!P)return;
  case 'again':if(id==='H'&&S.phase==='end')hostLobby();return;
  case 'oniPick':if(id==='H'&&S.phase==='lobby'){S.oniPick=m.v;bcast({t:'lobby',players:pubPlayers(),oniPick:S.oniPick,diff:S.diff});}return;
  case 'diff':if(id==='H'&&S.phase==='lobby'&&DIFF[m.v]){S.diff=m.v;bcast({t:'lobby',players:pubPlayers(),oniPick:S.oniPick,diff:S.diff});}return;
- case 'decoy':hostDecoy(id);return;
+ case 'decoy':if(HS.lk[id]!=null)return;hostDecoy(id);return;
+ case 'lk':if(id!==S.oni)toggleLocker(id);return;
  case 'catch':if(id===S.oni)hostCatch(id);return;
  case 'ab':if(id===S.oni)hostAb(id,+m.k);return;
  }}
@@ -749,7 +767,7 @@ function hostLobby(){S.phase='lobby';for(const id in S.players){if(S.players[id]
 function hostStart(){const ids=Object.keys(S.players);if(ids.length<2)return;
  let oni;if(S.oniPick==='me')oni='H';else if(S.oniPick==='cpu'&&ids.some(k=>S.players[k].bot))oni=pick(ids.filter(k=>S.players[k].bot));else oni=pick(ids);
  if(QS.get('oni'))oni=QS.get('oni')==='me'?'H':(ids.find(k=>S.players[k].bot)||oni);
- DF=DIFF[S.diff]||DIFF.normal;S.oni=oni;HS.dec={};HS.items=[];HS.ch={};HS.cd={1:0,2:0,3:0};HS.frz={};HS.frzImm={};HS.frzW=null;HS.stun=0;HS.grab=null;HS.caught=[];HS.decUsed={};HS.st={fool:{},dodge:{},grabs:0,miss:0,t0:0,at:{}};HS.sneeze={};HS.runT={};for(const k in BS)delete BS[k];
+ DF=DIFF[S.diff]||DIFF.normal;S.oni=oni;HS.dec={};HS.items=[];HS.ch={};HS.cd={1:0,2:0,3:0};HS.frz={};HS.frzImm={};HS.frzW=null;HS.stun=0;HS.grab=null;HS.caught=[];HS.decUsed={};HS.st={fool:{},dodge:{},grabs:0,miss:0,t0:0,at:{}};HS.sneeze={};HS.lk={};HS.lkT={};HS.lkCd={};LOCKERS.forEach(L=>L.occ=null);HS.runT={};for(const k in BS)delete BS[k];
  const runners=ids.filter(k=>k!==oni);
  ids.forEach(id=>{S.players[id].alive=true;HS.ch[id]=CFG.chg;});
  runners.forEach((id,i)=>{HS.pos[id]={x:-1.1+(i%4)*.73,z:-1.5-Math.floor(i/4)*1.1,yaw:0,pitch:0,cr:0,fl:1,spr:0,mv:0};HS.sneeze[id]=20+Math.random()*10;});
@@ -760,6 +778,11 @@ function hostStart(){const ids=Object.keys(S.players);if(ids.length<2)return;
  bcast({t:'start',oni,players:pubPlayers(),pos:HS.pos,hide:CFG.hide,items:HS.items,ch:CFG.chg});}
 function spawnItem(){const used=new Set(HS.items.map(i=>i.s));const free=ISPOTS.map((s,i)=>i).filter(i=>!used.has(i));if(!free.length)return;const s=pick(free);HS.items.push({id:HS.nextItem++,s,x:ISPOTS[s].x,z:ISPOTS[s].z});}
 function oniPing(pts,k,dur){sendTo(S.oni,{t:'ping',pts,k,dur});if(S.players[S.oni]&&S.players[S.oni].bot)botHearPing(pts,k);for(const id in S.players)if(!S.players[id].alive&&id!==S.oni)sendTo(id,{t:'ping',pts,k,dur,spec:1});}
+const lkFront=L=>({x:L.x+L.fx*.62,z:L.z+L.fz*.62});
+function toggleLocker(id){if(S.phase!=='hide'&&S.phase!=='hunt')return;const p=HS.pos[id];if(!p||!alive(id))return;if(HS.lk[id]!=null){exitLocker(id,false);return;}
+ if((HS.lkCd[id]||0)>0)return;let bi=-1,bd=1.05;LOCKERS.forEach((L,i)=>{if(L.occ)return;const f=lkFront(L),d=Math.hypot(f.x-p.x,f.z-p.z);if(d<bd){bd=d;bi=i;}});if(bi<0)return;
+ const L=LOCKERS[bi];L.occ=id;HS.lk[id]=bi;HS.lkT[id]=0;p.x=L.x;p.z=L.z;p.yaw=Math.atan2(-L.fx,-L.fz);p.cr=0;p.fl=0;sendTo(id,{t:'lkIn',i:bi});bcast({t:'lkfx',i:bi,k:'in'});}
+function exitLocker(id,forced){const i=HS.lk[id];if(i==null)return;delete HS.lk[id];const L=LOCKERS[i];L.occ=null;const p=HS.pos[id],f=lkFront(L);if(p){p.x=f.x+L.fx*.1;p.z=f.z+L.fz*.1;}HS.lkCd[id]=2;sendTo(id,{t:'lkOut',x:f.x+L.fx*.1,z:f.z+L.fz*.1,forced:!!forced});bcast({t:'lkfx',i,k:'in'});}
 function runnerBodies(){return Object.keys(S.players).filter(k=>k!==S.oni&&alive(k)&&HS.pos[k]);}
 function hostDecoy(id){if((S.phase!=='hide'&&S.phase!=='hunt')||id===S.oni||!alive(id))return;if((HS.ch[id]||0)<=0||HS.frz[id]>0){sendTo(id,{t:'decoyR',ok:0});return;}
  const p=HS.pos[id];if(!p)return;const did='d'+(HS.nextDid++);const q={x:p.x-Math.sin(p.yaw)*.45,z:p.z-Math.cos(p.yaw)*.45};solve(q,.28,'run');
@@ -769,8 +792,10 @@ function hostDecoy(id){if((S.phase!=='hide'&&S.phase!=='hunt')||id===S.oni||!ali
 function popDecoy(did,why){const d=HS.dec[did];if(!d)return;if(why==='catch'&&HS.st)HS.st.fool[d.o]=(HS.st.fool[d.o]||0)+1;delete HS.dec[did];bcast({t:'pop',did,x:d.x,z:d.z,o:d.o,why});}
 function hostCatch(id){if(S.phase!=='hunt'||HS.stun>0||HS.grab)return;HS.grab={id,t:CFG.grabWind};HS.st.grabs++;HS.stun=CFG.grabWind;sendTo(id,{t:'lock',dur:CFG.grabWind,k:'wind'});bcast({t:'grab'});}
 function doCatch(id){if(S.phase!=='hunt')return;const o=HS.pos[id];if(!o)return;const fx=-Math.sin(o.yaw),fz=-Math.cos(o.yaw);let best=null,bd=1e9;
- const cand=[];runnerBodies().forEach(k=>cand.push({k,body:1,x:HS.pos[k].x,z:HS.pos[k].z}));for(const d in HS.dec)cand.push({k:d,body:0,x:HS.dec[d].x,z:HS.dec[d].z});
- for(const c of cand){const dx=c.x-o.x,dz=c.z-o.z,d=Math.hypot(dx,dz);if(d>1.9)continue;if(d>.5&&(dx*fx+dz*fz)/d<.3)continue;if(!los(o.x,o.z,c.x,c.z))continue;if(d<bd){bd=d;best=c;}}
+ const cand=[];runnerBodies().forEach(k=>{const li=HS.lk[k];if(li!=null){const f=lkFront(LOCKERS[li]);cand.push({k,body:1,x:f.x-LOCKERS[li].fx*.3,z:f.z-LOCKERS[li].fz*.3,lk:li});}else cand.push({k,body:1,x:HS.pos[k].x,z:HS.pos[k].z});});for(const d in HS.dec)cand.push({k:d,body:0,x:HS.dec[d].x,z:HS.dec[d].z});
+ for(const c of cand){const dx=c.x-o.x,dz=c.z-o.z,d=Math.hypot(dx,dz);if(d>1.9)continue;if(d>.5&&(dx*fx+dz*fz)/d<.3)continue;if(c.lk==null&&!los(o.x,o.z,c.x,c.z))continue;if(d<bd){bd=d;best=c;}}
+ {let li=-1,ld=1.7;LOCKERS.forEach((L,i)=>{const f=lkFront(L),dx=L.x-o.x,dz=L.z-o.z,d=Math.hypot(f.x-o.x,f.z-o.z);if(d<ld&&(dx*fx+dz*fz)/Math.hypot(dx,dz)>.5){ld=d;li=i;}});if(li>=0)bcast({t:'lkfx',i:li,k:'open'});}
+ if(best&&best.lk!=null){delete HS.lk[best.k];LOCKERS[best.lk].occ=null;const f=lkFront(LOCKERS[best.lk]);HS.pos[best.k].x=f.x;HS.pos[best.k].z=f.z;best.x=f.x;best.z=f.z;}
  if(!best){HS.st.miss++;HS.stun=CFG.grabMiss;sendTo(id,{t:'lock',dur:CFG.grabMiss,k:'miss'});bcast({t:'grabR',k:'miss'});return;}
  if(best.body){S.players[best.k].alive=false;HS.caught.push(best.k);HS.st.at[best.k]=Math.round(CFG.hunt-S.tl);for(const d in HS.dec)if(HS.dec[d].o===best.k)popDecoy(d,'gone');bcast({t:'caught',id:best.k,x:best.x,z:best.z,players:pubPlayers()});HS.stun=CFG.grabHold;sendTo(id,{t:'lock',dur:CFG.grabHold,k:'hold'});if(!runnerBodies().length)hostEnd('oni','all');}
  else{popDecoy(best.k,'catch');HS.stun=CFG.stun;sendTo(id,{t:'stun',dur:CFG.stun});}}
@@ -794,6 +819,11 @@ function hostEnd(win,why){if(S.phase==='end')return;S.phase='end';const surv=run
  bcast({t:'end',win,why,oni:S.oni,surv,caught:HS.caught,used:HS.decUsed,st:HS.st,players:pubPlayers()});}
 function hostTick(dt){
  for(const k in HS.cd)HS.cd[k]=Math.max(0,HS.cd[k]-dt);for(const k in HS.frz)HS.frz[k]=Math.max(0,HS.frz[k]-dt);for(const k in HS.frzImm)HS.frzImm[k]=Math.max(0,HS.frzImm[k]-dt);HS.stun=Math.max(0,HS.stun-dt);if(HS.frzW){HS.frzW.t-=dt;if(HS.frzW.t<=0){const w=HS.frzW;HS.frzW=null;doFrz(w.id);}}if(HS.grab){HS.grab.t-=dt;if(HS.grab.t<=0){const gid=HS.grab.id;HS.grab=null;doCatch(gid);}}
+ for(const k in HS.lkCd)HS.lkCd[k]=Math.max(0,HS.lkCd[k]-dt);
+ for(const k in HS.lk){HS.lkT[k]+=dt;if(HS.lkT[k]>=CFG.lkMax){exitLocker(k,true);}else if(BS[k]&&HS.lkT[k]>(BS[k].lkStay||14))exitLocker(k,false);}
+ if(S.phase==='hide'||S.phase==='hunt'){for(const k in BS){if(k===S.oni||!alive(k)||HS.lk[k]!=null||(HS.lkCd[k]||0)>0)continue;const p=HS.pos[k];if(!p)continue;
+   for(const L of LOCKERS){if(L.occ)continue;const f=lkFront(L);if(Math.hypot(f.x-p.x,f.z-p.z)<1.0&&Math.random()<dt*1.5){BS[k].lkStay=8+Math.random()*14;toggleLocker(k);break;}}}
+  const ob=BS[S.oni],o=HS.pos[S.oni];if(ob&&o&&S.phase==='hunt'&&HS.stun<=0&&!HS.grab){for(const L of LOCKERS){const f=lkFront(L);if(Math.hypot(f.x-o.x,f.z-o.z)<1.3&&Math.random()<dt*(L.occ?.9:.12)){o.yaw=Math.atan2(-(L.x-o.x),-(L.z-o.z));hostCatch(S.oni);break;}}}}
  if(S.phase!=='hide'&&S.phase!=='hunt')return;
  botTick(dt);
  HS.timer-=dt;
@@ -814,7 +844,7 @@ function hostTick(dt){
  }
  // decoys walk on their own when nobody controls them
  for(const did in HS.dec){const d=HS.dec[did];if(d.ctl&&!(S.players[d.o]&&S.players[d.o].bot))continue;autoWalk(d,dt,2.1);}
- HS.snapT+=dt;if(HS.snapT>=1/15){HS.snapT=0;const P={},Dd={};for(const id in HS.pos){if(!alive(id))continue;const p=HS.pos[id];P[id]=[+p.x.toFixed(2),+p.z.toFixed(2),+p.yaw.toFixed(2),+p.pitch.toFixed(2),p.cr,p.fl,HS.frz[id]>0?1:0,+(p.jy||0).toFixed(2)];}
+ HS.snapT+=dt;if(HS.snapT>=1/15){HS.snapT=0;const P={},Dd={};for(const id in HS.pos){if(!alive(id))continue;const p=HS.pos[id];P[id]=[+p.x.toFixed(2),+p.z.toFixed(2),+p.yaw.toFixed(2),+p.pitch.toFixed(2),p.cr,p.fl,HS.frz[id]>0?1:0,+(p.jy||0).toFixed(2),HS.lk[id]!=null?1:0];}
   for(const k in HS.dec){const d=HS.dec[k];Dd[k]=[+d.x.toFixed(2),+d.z.toFixed(2),+d.yaw.toFixed(2),+(d.pitch||0).toFixed(2),d.cr,d.fl,d.o,+(d.jy||0).toFixed(2)];}
   bcast({t:'snap',P,D:Dd,tl:Math.max(0,HS.timer),ci:S.phase==='hunt'?HS.castT:0,ph:S.phase});}}
 function stepTo(p,tx,tz,sp,dt,who){const dx=tx-p.x,dz=tz-p.z,d=Math.hypot(dx,dz);if(d<.02)return d;const s=Math.min(d,sp*dt);const ox=p.x,oz=p.z;p.x+=dx/d*s;p.z+=dz/d*s;solve(p,.28,who);const ty=Math.atan2(-dx,-dz);p.yaw+=angD(ty,p.yaw)*Math.min(1,dt*6);p.mv=Math.hypot(p.x-ox,p.z-oz);return d;}
@@ -830,14 +860,14 @@ function seeEnt(o,x,z,cr,fl,dist){// what a CPU demon can see
  if(dist>1.6){const fx=-Math.sin(o.yaw),fz=-Math.cos(o.yaw);if(((x-o.x)*fx+(z-o.z)*fz)/dist<.45)return false;}return los(o.x,o.z,x,z);}
 function botTick(dt){for(const id in BS){if(!alive(id))continue;const b=BS[id],p=HS.pos[id];if(!p)continue;if(HS.frz[id]>0)continue;
  if(id===S.oni)botOni(id,b,p,dt);else botRun(id,b,p,dt);}}
-function botRun(id,b,p,dt){const o=HS.pos[S.oni];b.think-=dt;if(b.duck>0){b.duck-=dt;p.cr=1;p.mv=0;p.spr=0;if(b.duck<=0)p.cr=b.mode==='hidden'&&b.spot&&b.spot.cr?1:0;return;}
+function botRun(id,b,p,dt){if(HS.lk[id]!=null){p.mv=0;return;}const o=HS.pos[S.oni];b.think-=dt;if(b.duck>0){b.duck-=dt;p.cr=1;p.mv=0;p.spr=0;if(b.duck<=0)p.cr=b.mode==='hidden'&&b.spot&&b.spot.cr?1:0;return;}
  const dO=o?Math.hypot(o.x-p.x,o.z-p.z):99,seeO=S.phase==='hunt'&&dO<11&&los(p.x,p.z,o.x,o.z);
  if(b.think<=0){b.think=.4;
   if(seeO&&dO<7.5&&b.mode!=='flee'){// run for it
    let best=null,bv=-1;for(const s of SPOTS){const ds=Math.hypot(s.x-o.x,s.z-o.z),dm=Math.hypot(s.x-p.x,s.z-p.z);const v=ds-dm*.35;if(v>bv&&ds>10){bv=v;best=s;}}
    if(best){b.spot=best;b.path=findPath(p.x,p.z,best.x,best.z);b.pt=0;b.mode='flee';}}
   else if(b.mode==='hidden'&&S.phase==='hunt'&&dO>15){const it=HS.items.find(i=>Math.hypot(i.x-p.x,i.z-p.z)<9);if(it&&Math.random()<.15){b.path=findPath(p.x,p.z,it.x,it.z);b.pt=0;b.mode='item';b.spot=null;}}
-  if(!b.spot&&b.mode!=='item'){const taken=new Set(Object.values(BS).map(x=>x.spot));const c=SPOTS.filter(s=>!taken.has(s)&&(!o||Math.hypot(s.x-o.x,s.z-o.z)>9));b.spot=pick(c.length?c:SPOTS);b.path=findPath(p.x,p.z,b.spot.x,b.spot.z);b.pt=0;b.mode='go';}}
+  if(!b.spot&&b.mode!=='item'){const taken=new Set(Object.values(BS).map(x=>x.spot));const c=SPOTS.filter(s=>!taken.has(s)&&(!o||Math.hypot(s.x-o.x,s.z-o.z)>9));const lks=c.filter(s=>s.lk);b.spot=lks.length&&Math.random()<.3?pick(lks):pick(c.length?c:SPOTS);b.path=findPath(p.x,p.z,b.spot.x,b.spot.z);b.pt=0;b.mode='go';}}
  const fleeing=b.mode==='flee';
  if(fleeing){b.stam=Math.max(0,b.stam-dt/4.5);}else b.stam=Math.min(1,b.stam+dt/7);
  const sp=fleeing&&b.stam>0?CFG.sprint:b.mode==='hidden'?0:CFG.walk;p.spr=fleeing&&b.stam>0?1:0;
@@ -883,7 +913,7 @@ function clientRecv(m){switch(m.t){
   else if(amOni()&&m.why==='catch'&&!tip('o3','つかんだのは身代わりだった。放送やくしゃみで光るのは本体だけ。本物を見抜こう','That was a stand-in. Only real bodies light up on PA calls and sneezes.'))feed(TR('……形代だった！','…Just a paper doll!'),'red');else if(amOni()&&m.why==='frz')feed(TR('金縛りで身代わりを見破った','The Hold Still power exposed a stand-in'),'gold');hud();break;}
  case 'caught':{const oe0=ENT['b:'+S.oni];if(oe0){if(oe0.grabT!=null)oe0.gk='hold';else{oe0.grabT=CFG.grabWind;oe0.gk='hold';}}S.players=m.players;SND.catch();const e=ENT['b:'+m.id];const oe=oe0||(S.oni===S.me?{x:B.x,z:B.z}:null);
    if(e){delete ENT['b:'+m.id];ENT['x:'+m.id+':'+Date.now()]=e;startDying(e,oe,m.id);}else{spawnPuff(m.x,m.z,0x3a2030);dropDoll(m.x,m.z,pn(m.id),pcol(m.id));}
-   if(m.id===S.me)LC.caught={t:0,ox:oe?oe.x:m.x,oz:oe?oe.z:m.z-1};}
+   if(m.id===S.me){LC.inLk=null;lkOverlay(false,0);}if(m.id===S.me)LC.caught={t:0,ox:oe?oe.x:m.x,oz:oe?oe.z:m.z-1};}
   if(m.id===S.me){LC.ctl=null;setTimeout(()=>banner(TR('名前を呼ばれた…','Your name was called…'),3),1500);}else feed(TR(`${pn(m.id)}が名前を呼ばれた`,`${pn(m.id)}'s name was called`),'red');hud();break;
  case 'frz':{const e=ENT['b:'+m.id];if(m.id===S.me){LC.frz=m.dur;banner(TR('金縛り！ 動けない','Paralysed! You can\'t move'),m.dur);}hud();break;}
  case 'stun':LC.stun=m.dur;banner(TR('形代だった…！','Just a paper doll…!'),1.6);break;
@@ -891,6 +921,9 @@ function clientRecv(m){switch(m.t){
  case 'frzDodge':feed(m.k==='cr'?TR('しゃがんで金縛りをかわした！','You ducked under Hold Still!'):TR('金縛りが効かなかった（しばらく効かない）','Hold Still had no effect (you\'re immune for now)'),'cy');break;
  case 'lock':LC.stun=Math.max(LC.stun,m.dur);if(m.k==='eye')feed(TR('金縛りをためている…','Charging Hold Still…'),'');if(m.k==='wind'){LC.ga=0;LC.gaK='wind';}if(m.k==='miss'){LC.gaK='miss';LC.ga=CFG.grabWind;feed(TR('空振り！ 少しのあいだ動けない','Missed! You can\'t move for a moment'),'');}if(m.k==='hold'){LC.gaK='hold';LC.ga=CFG.grabWind;}break;
  case 'grab':{const e=ENT['b:'+S.oni];if(e){e.grabT=0;e.gk='';}SND.whoosh&&SND.whoosh(e?e.x:cam.position.x,e?e.z:cam.position.z);break;}
+ case 'lkIn':{const L=LOCKERS[m.i];LC.inLk=m.i;LC.lkT=0;B.x=L.x;B.z=L.z;B.yaw=Math.atan2(-L.fx,-L.fz);B.pitch=0;B.cr=0;B.fl=0;LC.vx=LC.vz=0;feed(TR('ロッカーに隠れた（E／ボタンで出る。長くはいられない）','Hiding in the locker (E / button to leave; you can\'t stay long)'),'cy');break;}
+ case 'lkOut':{LC.inLk=null;B.x=m.x;B.z=m.z;if(m.forced)feed(TR('息が苦しくて、ロッカーから出た','Out of breath — you stumble out of the locker'),'red');break;}
+ case 'lkfx':{const L=LOCKERS[m.i];if(L){L.t=m.k==='open'?1.3:.55;L.peak=m.k==='open'?1.75:.9;SND.creak&&SND.creak(L.x,L.z,m.k==='open');}break;}
  case 'grabR':{const e=ENT['b:'+S.oni];if(e&&e.grabT!=null)e.gk=m.k;break;}
  case 'abR':LC.cd[m.k]=m.cd;if(m.k===3)doDash();hud();break;
  case 'ping':for(const q of m.pts)addMark(q[0],q[1],m.k,m.dur);if(amOni()){if(m.k==='cast')feed(TR('放送が全員の居場所を読み上げた','The PA announced where everyone is'),'gold');if(m.k==='sneeze')feed(TR('くしゃみが聞こえた','You heard a sneeze'),'gold');if(m.k==='item')feed(TR('形代を拾う音がした','Someone picked up a paper doll'),'gold');if(m.k==='sense'&&!m.pts.length)feed(TR('近くには誰もいない','Nobody nearby'),'');}break;
@@ -904,7 +937,7 @@ function clientRecv(m){switch(m.t){
 const pn=id=>S.players[id]?S.players[id].name:'?';
 const pcol=id=>S.players[id]?COLORS[S.players[id].ci%COLORS.length]:'#aaa';
 function onStart(m){S.phase='hide';S.oni=m.oni;S.players=m.players;S.tl=m.hide;S.ch=m.ch;S.items=m.items;doorOpen=false;staffDoor.visible=true;
- for(const k in ENT)dropEnt(k);DOLLS.forEach(d=>scene.remove(d.m));DOLLS.length=0;SCRAPS.forEach(s=>scene.remove(s.m));SCRAPS.length=0;LC.caught=null;marks.length=0;LC.ctl=null;LC.myDec=[];LC.frz=0;LC.stun=0;LC.stam=1;LC.cd={1:0,2:0,3:0};LC.spec=null;LC.dashT=0;
+ LC.inLk=null;LOCKERS.forEach(L=>{L.t=0;L.open=0;});for(const k in ENT)dropEnt(k);DOLLS.forEach(d=>scene.remove(d.m));DOLLS.length=0;SCRAPS.forEach(s=>scene.remove(s.m));SCRAPS.length=0;LC.caught=null;marks.length=0;LC.ctl=null;LC.myDec=[];LC.frz=0;LC.stun=0;LC.stam=1;LC.cd={1:0,2:0,3:0};LC.spec=null;LC.dashT=0;
  const p=m.pos[S.me];if(p){B.x=p.x;B.z=p.z;B.yaw=0;B.pitch=0;B.cr=0;B.fl=amOni()?0:1;}
  showLayer(null);hudOn();syncItems();buildButtons();applyNV();
  if(amOni()){$('#blind').classList.add('on');tip('o1',K('扉が開いたら狩りの始まり。近づいて左クリックで捕まえる。暗くても鬼にはよく見える','扉が開いたら狩りの始まり。近づいて「つかまえる」で捕まえる。暗くても鬼にはよく見える'),K('When the door opens, the hunt begins. Get close and left-click to catch. The Caller sees in the dark.','When the door opens, the hunt begins. Get close and tap Catch. The Caller sees in the dark.'));}
@@ -917,7 +950,7 @@ function onSnap(m){S.tl=m.tl;S.castIn=m.ci;const seen=new Set();
  for(const did in m.D){const q=m.D[did];if(did===LC.ctl)continue;const e=entFor('d:'+did,'stu',pcol(q[6]),pn(q[6]));e.owner=q[6];seen.add('d:'+did);upd(e,q);}
  for(const k in ENT)if(!seen.has(k)&&!ENT[k].dying&&!ENT[k].paper)dropEnt(k);
  if(!S.host&&(S.phase!==m.ph)&&m.ph)S.phase=m.ph;}
-function upd(e,q){e.ty=q[7]||0;e.tx=q[0];e.tz=q[1];e.tyaw=q[2];e.tpitch=q[3];e.cr=q[4];e.fl=q[5];e.frz=q[6]||0;if(e.first===undefined){e.first=1;e.x=e.tx;e.z=e.tz;e.yaw=e.tyaw;}
+function upd(e,q){e.inLk=q[8]?1:0;e.ty=q[7]||0;e.tx=q[0];e.tz=q[1];e.tyaw=q[2];e.tpitch=q[3];e.cr=q[4];e.fl=q[5];e.frz=q[6]||0;if(e.first===undefined){e.first=1;e.x=e.tx;e.z=e.tz;e.yaw=e.tyaw;}
  if(e.label)e.label.visible=!amOni();}
 // charms
 const itemMeshes={};const charmMat=std({color:0xe8403a,emissive:0x501010,roughness:.5});
@@ -975,9 +1008,16 @@ function buildButtons(){const tb=$('#tb');const oni=amOni();
   :[['fl',TR('ライト','Light'),''],['cr',TR('しゃが\nむ','Crouch'),''],['sp',TR('走る','Run'),''],['sw',TR('切替','Switch'),''],['jp',TR('ジャン\nプ','Jump'),''],['dc',TR('身代\nわり','Stand-\nin'),'']];
  tb.innerHTML=L.map(([k,n,c])=>k?`<button class="tbb ${c}" data-b="${k}">${n}</button>`:'<span></span>').join('');
  tb.querySelectorAll('[data-b]').forEach(b=>b.addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();act(b.dataset.b);},{passive:false}));}
+function nearLocker(){if(amOni())return false;const c=B;for(const L of LOCKERS){const f={x:L.x+L.fx*.62,z:L.z+L.fz*.62};if(!L.busy&&Math.hypot(f.x-c.x,f.z-c.z)<1.05)return true;}return false;}
+let LKV=null;function lkOverlay(on,t){if(!LKV){LKV=document.createElement('div');LKV.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:6;display:none;background:repeating-linear-gradient(180deg,rgba(8,9,11,.96) 0 15px,rgba(8,9,11,.1) 15px 27px),radial-gradient(ellipse 60% 55% at center,transparent 40%,rgba(0,0,0,.9) 100%)';
+  const b=document.createElement('div');b.id='lkBar';b.style.cssText='position:absolute;left:50%;bottom:92px;transform:translateX(-50%);width:180px;height:6px;border-radius:3px;background:rgba(255,255,255,.15);overflow:hidden';b.innerHTML='<i style="display:block;height:100%;width:0;background:#9fe8ff"></i>';LKV.appendChild(b);document.body.appendChild(LKV);}
+ LKV.style.display=on?'block':'none';if(on){const f=Math.min(1,t/CFG.lkMax);const i=LKV.querySelector('i');i.style.width=(100-f*100)+'%';i.style.background=f>.7?'#ff7060':'#9fe8ff';}
+ const lb=$('#lkBtn');if(lb){const show=!amOni()&&S.players[S.me]&&S.players[S.me].alive&&(S.phase==='hide'||S.phase==='hunt')&&!LC.ctl&&(on||nearLocker());lb.hidden=!show;const ky=isTouch?'':TR('（E）',' (E)');lb.textContent=(on?TR('ロッカーから出る','Leave locker'):TR('ロッカーに隠れる','Hide in locker'))+ky;}}
 function act(k){initAudio();if(S.phase!=='hide'&&S.phase!=='hunt')return;const me=S.players[S.me];if(!me||!me.alive){nextSpec();return;}
  if(amOni()){if(k==='ct')send({t:'catch'});if(k.startsWith('ab')){const n=+k[2];if(LC.cd[n]>0||S.phase!=='hunt'||LC.stun>0)return;send({t:'ab',k:n});}return;}
  const c=cur();
+ if(k==='lk'){send({t:'lk'});return;}
+ if(LC.inLk!=null&&k!=='sw')return;
  if(k==='fl'){c.fl=c.fl?0:1;}
  if(k==='cr'){c.cr=c.cr?0:1;}
  if(k==='sp'){LC.touchSpr=!LC.touchSpr;}
@@ -1024,6 +1064,7 @@ function applyLang(){document.documentElement.lang=lang;document.querySelectorAl
   <p><b>居場所がバレるとき</b>：40秒ごとの<b>校内放送</b>／<b>走る</b>／形代を拾う／身代わりを操作中、放っておいた本体の<b>くしゃみ</b>。机の下では<b>しゃがむ</b>と隠れやすい。ライトを消すと見つかりにくい。</p>
   <p><b>オヨビさん（鬼）</b>：足が速く、机を飛び越え、暗闇が見える。<b>千里眼</b>（近くの本体が壁越しに見える）、<b>金縛り</b>（0.6秒ためてから、前方8mの相手を1.5秒止める。身代わりは消える）、<b>瞬歩</b>（一瞬で前へ）。身代わりをつかむと少しのあいだ動けない。</p>
   <p><b>金縛りのルール</b>：①ためる間は鬼も動けず、キィィンという予兆の音が鳴る ②<b>しゃがんでいる相手には効かない</b> ③一度かかった人は10秒間かからない ④次に使えるまで30秒。</p>
+  <p><b>掃除用具ロッカー</b>（教室の後ろ・廊下・図書室・倉庫）：近くで E（スマホはボタン）で隠れる。外からは見えないが、鬼に扉の前でつかまれると見つかる。息が続くのは25秒まで。</p>
   <p><b>ジャンプ</b>（Space）で机を飛び越えられる。校舎の東側には<b>図書室・理科室・倉庫</b>があり、本棚のすき間や実験台の下にも隠れられる。足音は近いほど大きく、壁の向こうだとこもって聞こえる。</p>
   <p class="small dim">クレジット：人物の骨組みとモーション Quaternius「Universal Animation Library」(CC0)、鬼と生徒の3Dモデル Tripo AIで生成、机・椅子・テクスチャ Poly Haven (CC0)。効果音はすべて自作。</p>`,
  `<p class="small" style="margin:0 0 8px">A ghost story from Yomisaka High: at midnight the PA calls a few names, and those students are locked in the school. Hide from the masked Caller until the 6 a.m. bell, and you go home.</p>
@@ -1031,6 +1072,7 @@ function applyLang(){document.documentElement.lang=lang;document.querySelectorAl
   <p><b>You are revealed by</b>: the <b>PA call</b> every 40 s, <b>running</b>, picking up paper dolls, and your idle body <b>sneezing</b> while you control a stand-in. <b>Crouch</b> under desks to hide. Lights off = harder to spot.</p>
   <p><b>The Caller</b> is fast, vaults desks and sees in the dark. Powers: <b>Roll Call</b> (nearby bodies through walls), <b>Hold Still</b> (after a 0.6 s charge, freezes anyone ahead within 8 m for 1.5 s and destroys stand-ins), <b>Static Step</b> (a quick blink forward). Grabbing a stand-in stuns it briefly.</p>
   <p><b>Hold Still rules</b>: (1) the demon can't move while charging and a shrill ring warns everyone nearby (2) <b>it doesn't work on crouching players</b> (3) once frozen, you're immune for 10 s (4) 30 s cooldown.</p>
+  <p><b>Cleaning lockers</b> (back of classrooms, corridor, library, storeroom): press E (or the button) nearby to hide. You're invisible from outside, but the Caller finds you if it grabs at the door. You can only hold your breath for 25 s.</p>
   <p><b>Jump</b> (Space) to hop over desks. The east wing has a <b>library, science room and storeroom</b> with more places to hide: between shelves and under lab benches. Footsteps get louder as people get closer and sound muffled through walls.</p>
   <p class="small dim">Credits: character rig and animations by Quaternius, Universal Animation Library (CC0); demon and student 3D models generated with Tripo AI; desks, chairs and textures from Poly Haven (CC0). All sound effects are original.</p>`);
  if(!loaded)$('#loadMsg').textContent=TR('校舎を読み込み中…','Loading the school…');}
@@ -1041,7 +1083,7 @@ addEventListener('keydown',e=>{if(document.activeElement&&document.activeElement
  if(e.code==='Tab'){e.preventDefault();}
  if(S.phase!=='hide'&&S.phase!=='hunt')return;
  if(amOni()){if(e.code==='Digit1')act('ab1');if(e.code==='Digit2')act('ab2');if(e.code==='Digit3')act('ab3');return;}
- if(e.code==='Space'){e.preventDefault();act('jp');}if(e.code==='KeyF')act('fl');if(e.code==='KeyC'||e.code==='ControlLeft')act('cr');if(e.code==='KeyQ')act('dc');if(e.code==='Tab'||e.code==='KeyE')act('sw');});
+ if(e.code==='Space'){e.preventDefault();act('jp');}if(e.code==='KeyF')act('fl');if(e.code==='KeyC'||e.code==='ControlLeft')act('cr');if(e.code==='KeyQ')act('dc');if(e.code==='Tab')act('sw');if(e.code==='KeyE')act(LC.inLk!=null||nearLocker()?'lk':'sw');});
 addEventListener('keyup',e=>{keys[e.code]=false;});addEventListener('blur',()=>{for(const k in keys)keys[k]=false;});
 function look(dx,dy){if(PAUSED)return;const c=cur(),k=.0032*SET.sens;c.yaw-=dx*k;c.pitch=clamp(c.pitch-dy*k,-1.2,1.2);}
 let drag=false,lx=0,ly=0,lockFail=false,locked=false;
@@ -1095,7 +1137,7 @@ function frame(now){HANDS.visible=false;const dt=Math.min(.05,(now-last)/1000);l
  if(playing&&meAlive){
   const oni=amOni();const c=cur();
   LC.frz=Math.max(0,LC.frz-dt);LC.stun=Math.max(0,LC.stun-dt);for(const k in LC.cd)LC.cd[k]=Math.max(0,LC.cd[k]-dt);
-  const canMove=!PAUSED&&!(oni&&S.phase==='hide')&&LC.stun<=0&&!(LC.frz>0&&!LC.ctl);
+  const canMove=LC.inLk==null&&!PAUSED&&!(oni&&S.phase==='hide')&&LC.stun<=0&&!(LC.frz>0&&!LC.ctl);
   let f=0,s=0;if(keys.KeyW||keys.ArrowUp)f+=1;if(keys.KeyS||keys.ArrowDown)f-=1;if(keys.KeyD)s+=1;if(keys.KeyA)s-=1;if(keys.ArrowLeft)c.yaw+=1.9*dt;if(keys.ArrowRight)c.yaw-=1.9*dt;
   f+=joy.y;s+=joy.x;const l=Math.hypot(f,s);if(l>1){f/=l;s/=l;}
   const want=(keys.ShiftLeft||keys.ShiftRight||LC.touchSpr)&&!c.cr&&l>.1;
@@ -1113,7 +1155,10 @@ function frame(now){HANDS.visible=false;const dt=Math.min(.05,(now-last)/1000);l
   sendT+=dt;if(sendT>=1/15){sendT=0;send({t:'st',b:[+B.x.toFixed(2),+B.z.toFixed(2),+B.yaw.toFixed(3),+B.pitch.toFixed(3),B.cr,oni?0:B.fl,B.spr,+B.y.toFixed(2)],d:LC.ctl?[LC.ctl,+D.x.toFixed(2),+D.z.toFixed(2),+D.yaw.toFixed(3),+D.pitch.toFixed(3),D.cr,D.fl,+D.y.toFixed(2)]:null});}
   torch.intensity=oni?0:(c.fl?1.25:0);
   const eyeY=oni?2.05:c.cr?.85:1.5;
-  cam.position.set(c.x,eyeY+(c.y||0)+Math.sin(bob)*.022,c.z);cam.rotation.set(c.pitch,c.yaw,0);handsTick(dt,mv>.001);
+  if(LC.inLk!=null&&!LC.ctl){const L=LOCKERS[LC.inLk];const by=Math.atan2(-L.fx,-L.fz);B.yaw=by+clamp(angD(B.yaw,by),-.5,.5);B.pitch=clamp(B.pitch,-.3,.25);LC.lkT+=dt;
+   cam.position.set(L.x+L.fx*.14,1.52+Math.sin(performance.now()/700)*.006,L.z+L.fz*.14);cam.rotation.set(B.pitch,B.yaw,0);handsTick(dt,false);}
+  else{cam.position.set(c.x,eyeY+(c.y||0)+Math.sin(bob)*.022,c.z);cam.rotation.set(c.pitch,c.yaw,0);handsTick(dt,mv>.001);}
+  lkOverlay(LC.inLk!=null&&!LC.ctl,LC.lkT||0);
   // own body visible while controlling a decoy
   if(LC.ctl&&!oni){const e=entFor('b:'+S.me,'stu',pcol(S.me),pn(S.me));e.tx=B.x;e.tz=B.z;e.ty=B.y;e.tyaw=B.yaw;e.cr=B.cr;e.fl=B.fl;if(e.first===undefined){e.first=1;e.x=B.x;e.z=B.z;}}
   else if(!oni&&ENT['b:'+S.me])dropEnt('b:'+S.me);
@@ -1139,6 +1184,7 @@ function frame(now){HANDS.visible=false;const dt=Math.min(.05,(now-last)/1000);l
   if(e.dying>0)dyingTick(e,k,dt);
   else if(e.paper>0){e.paper-=dt;e.g.visible=Math.random()<.55;e.inner.scale.set(1+(.4-e.paper)*.6,Math.max(.04,e.paper/.4),1+(.4-e.paper)*.6);if(e.paper<=0)dropEnt(k);}
   if(!ENT[k])continue;
+  if(e.inLk){e.g.visible=false;}else if(!e.g.visible&&!e.paper)e.g.visible=true;
   if(e.label&&e.label.visible){const d=Math.hypot(e.x-cam.position.x,e.z-cam.position.z);e.label.material.opacity=clamp((14-d)/5,0,1);}
   if(e.rig){animRig(e,spd,dt);if(e.oni&&e.grabT!=null)grabPose(e,dt);if(!e.oni){if(e.label)e.label.position.y=e.cr?1.3:1.98;if(e.lensM)e.lensM.emissiveIntensity=e.fl?3:0;if(e.fl)lit.push(e);e.inner.rotation.z=e.frz?Math.sin(tt*40)*.03:0;}}
   else if(!e.oni){const sy=e.cr?.6:1;e.inner.scale.y+=(sy-e.inner.scale.y)*Math.min(1,dt*10);e.inner.position.y=Math.abs(Math.sin(e.ph))*.035*e.sw;if(e.label)e.label.position.y=e.cr?1.3:1.98;
@@ -1155,7 +1201,7 @@ function frame(now){HANDS.visible=false;const dt=Math.min(.05,(now-last)/1000);l
  lit.sort((a,b)=>Math.hypot(a.x-cam.position.x,a.z-cam.position.z)-Math.hypot(b.x-cam.position.x,b.z-cam.position.z));
  spotPool.forEach((s,i)=>{const e=lit[i];if(!e){s.intensity=0;return;}s.intensity=1;const y=e.cr?.7:1.1;s.position.set(e.x+Math.cos(e.yaw)*.18-Math.sin(e.yaw)*.3,y,e.z-Math.sin(e.yaw)*.18-Math.cos(e.yaw)*.3);s.target.position.set(e.x-Math.sin(e.yaw)*5,y-.6+Math.sin(e.tpitch||0)*4,e.z-Math.cos(e.yaw)*5);});
  for(let i=marks.length-1;i>=0;i--){const m=marks[i];m.t-=dt;m.sp.material.opacity=Math.min(1,m.t/m.d*1.5)*(.7+.3*Math.sin(tt*10));if(m.t<=0){scene.remove(m.sp);marks.splice(i,1);}}
- dollsTick(dt);scrapsTick(dt);for(let i=puffs.length-1;i>=0;i--){const p=puffs[i];p.t+=dt;p.m.position.addScaledVector(p.v,dt);p.m.material.opacity=Math.max(0,.7-p.t*.8);if(p.t>.9){scene.remove(p.m);puffs.splice(i,1);}}
+ dollsTick(dt);scrapsTick(dt);LOCKERS.forEach((L,i)=>L.piv.visible=LC.inLk!==i);for(const L of LOCKERS){if(L.t>0){L.t-=dt;}const tgt=L.t>0?L.peak||.9:0;L.open+=(tgt-L.open)*Math.min(1,dt*(tgt>L.open?14:5));L.piv.rotation.y=Math.atan2(L.fx,L.fz)-L.open;}for(let i=puffs.length-1;i>=0;i--){const p=puffs[i];p.t+=dt;p.m.position.addScaledVector(p.v,dt);p.m.material.opacity=Math.max(0,.7-p.t*.8);if(p.t>.9){scene.remove(p.m);puffs.splice(i,1);}}
  for(let i=waves.length-1;i>=0;i--){const w=waves[i];w.t+=dt;w.m.scale.setScalar(1+w.t*24);w.m.material.opacity=Math.max(0,.7-w.t*1.4);if(w.t>.5){scene.remove(w.m);waves.splice(i,1);}}
  for(const k in itemMeshes){const g=itemMeshes[k];g.rotation.y+=dt*1.5;g.position.y=.55+Math.sin(tt*2+ +k)*.05;}
  hallLamp.intensity=(Math.sin(tt*13)+Math.sin(tt*4.1)>1.2)?.9:0;hallTube.material.emissiveIntensity=hallLamp.intensity;
