@@ -802,7 +802,7 @@ function hostStart(){const ids=Object.keys(S.players);if(ids.length<2)return;
  const keys=Object.keys(MODS);S.modNow=S.mod==='rand'?keys[Math.random()*keys.length|0]:MODS[S.mod]?S.mod:'';applyMod(S.modNow);
  let oni;if(S.oniPick==='me')oni='H';else if(S.oniPick==='cpu'&&ids.some(k=>S.players[k].bot))oni=pick(ids.filter(k=>S.players[k].bot));else oni=pick(ids);
  if(QS.get('oni'))oni=QS.get('oni')==='me'?'H':(ids.find(k=>S.players[k].bot)||oni);
- DF=DIFF[S.diff]||DIFF.normal;S.oni=oni;HS.dec={};HS.items=[];HS.ch={};HS.cd={1:0,2:0,3:0};HS.frz={};HS.frzImm={};HS.frzW=null;HS.stun=0;HS.grab=null;HS.caught=[];HS.decUsed={};HS.st={fool:{},dodge:{},grabs:0,miss:0,t0:0,at:{}};HS.sneeze={};HS.lk={};HS.lkT={};HS.lkCd={};HS.dolls=[];HS.rv={};HS.revived={};LOCKERS.forEach(L=>L.occ=null);HS.runT={};for(const k in BS)delete BS[k];
+ DF=DIFF[S.diff]||DIFF.normal;S.oni=oni;HS.dec={};HS.items=[];HS.ch={};HS.cd={1:0,2:0,3:0};HS.frz={};HS.frzImm={};HS.frzW=null;HS.stun=0;HS.grab=null;HS.caught=[];HS.decUsed={};HS.st={fool:{},dodge:{},grabs:0,miss:0,t0:0,at:{}};HS.sneeze={};HS.lk={};HS.lkT={};HS.lkCd={};HS.dolls=[];HS.rv={};HS.revived={};HS.rage=0;LOCKERS.forEach(L=>L.occ=null);HS.runT={};for(const k in BS)delete BS[k];
  const runners=ids.filter(k=>k!==oni);
  ids.forEach(id=>{S.players[id].alive=true;HS.ch[id]=CFG.chg;});
  runners.forEach((id,i)=>{HS.pos[id]={x:-1.1+(i%4)*.73,z:-1.5-Math.floor(i/4)*1.1,yaw:0,pitch:0,cr:0,fl:1,spr:0,mv:0};HS.sneeze[id]=20+Math.random()*10;});
@@ -814,16 +814,17 @@ function hostStart(){const ids=Object.keys(S.players);if(ids.length<2)return;
 function spawnItem(){const used=new Set(HS.items.map(i=>i.s));const free=ISPOTS.map((s,i)=>i).filter(i=>!used.has(i));if(!free.length)return;const s=pick(free);HS.items.push({id:HS.nextItem++,s,x:ISPOTS[s].x,z:ISPOTS[s].z});}
 function oniPing(pts,k,dur){sendTo(S.oni,{t:'ping',pts,k,dur});if(S.players[S.oni]&&S.players[S.oni].bot)botHearPing(pts,k);for(const id in S.players)if(!S.players[id].alive&&id!==S.oni)sendTo(id,{t:'ping',pts,k,dur,spec:1});}
 // ---- bringing a caught friend back: stay still on their paper doll for 3 s ----
-const RV_T=3;
+const RV_T=5,RAGE_T=15;
 function startRevive(id){if(S.phase!=='hunt'||!alive(id)||HS.lk[id]!=null||HS.rv[id])return;const p=HS.pos[id];if(!p)return;
  let bd=1.3,best=null;for(const d of HS.dolls){const dd=Math.hypot(d.x-p.x,d.z-p.z);if(dd<bd){bd=dd;best=d;}}if(!best)return;
  HS.rv[id]={d:best,t:0};sendTo(id,{t:'rvS',dur:RV_T,who:best.id});}
 function reviveTick(dt){for(const id in HS.rv){const r=HS.rv[id],p=HS.pos[id];
   if(!alive(id)||!p||Math.hypot(r.d.x-p.x,r.d.z-p.z)>1.4||p.mv>.04||!HS.dolls.includes(r.d)){delete HS.rv[id];sendTo(id,{t:'rvX'});continue;}
   r.t+=dt;if(r.t<RV_T)continue;delete HS.rv[id];const d=r.d;HS.dolls.splice(HS.dolls.indexOf(d),1);if(alive(d.id))continue;
-  S.players[d.id].alive=true;HS.revived[d.id]=1;HS.pos[d.id]={x:d.x+.35,z:d.z,yaw:p.yaw,pitch:0,cr:1,fl:0,spr:0,mv:0,jy:0};HS.ch[d.id]=1;HS.frz[d.id]=0;
+  S.players[d.id].alive=true;HS.revived[d.id]=1;HS.rage=RAGE_T;sendTo(S.oni,{t:'rage',dur:RAGE_T});HS.pos[d.id]={x:d.x+.35,z:d.z,yaw:p.yaw,pitch:0,cr:1,fl:0,spr:0,mv:0,jy:0};HS.ch[d.id]=0;HS.frz[d.id]=0;
   if(BS[d.id]){BS[d.id].mode='go';BS[d.id].spot=null;BS[d.id].path=[];}
   bcast({t:'revive',id:d.id,by:id,x:d.x,z:d.z,players:pubPlayers()});oniPing([[d.x,d.z]],'rv',4);}
+ {const ob=BS[S.oni],oo=HS.pos[S.oni];if(ob&&oo&&!HS.grab&&HS.stun<=0)for(const d of HS.dolls){if(Math.hypot(d.x-oo.x,d.z-oo.z)<1.3&&Math.random()<dt*1.2){oo.yaw=Math.atan2(-(d.x-oo.x),-(d.z-oo.z));hostCatch(S.oni);break;}}}
  // CPU students go to rescue when the demon is far away
  const o=HS.pos[S.oni];if(HS.dolls.length&&o)for(const k in BS){const b=BS[k],p=HS.pos[k];if(k===S.oni||!alive(k)||!p||HS.rv[k]||HS.lk[k]!=null||(b.spot&&b.spot.doll))continue;
   const d=HS.dolls[0];if(Math.hypot(o.x-d.x,o.z-d.z)>9&&Math.hypot(o.x-p.x,o.z-p.z)>9&&Math.random()<dt*.15){b.spot={x:d.x+.3,z:d.z+.2,cr:0,doll:1};b.path=findPath(p.x,p.z,b.spot.x,b.spot.z);b.pt=0;b.mode='go';}}
@@ -850,6 +851,7 @@ function doCatch(id){if(S.phase!=='hunt')return;const o=HS.pos[id];if(!o)return;
  const cand=[];runnerBodies().forEach(k=>{const li=HS.lk[k];if(li!=null){const f=lkFront(LOCKERS[li]);cand.push({k,body:1,x:f.x-LOCKERS[li].fx*.3,z:f.z-LOCKERS[li].fz*.3,lk:li});}else cand.push({k,body:1,x:HS.pos[k].x,z:HS.pos[k].z});});for(const d in HS.dec)cand.push({k:d,body:0,x:HS.dec[d].x,z:HS.dec[d].z});
  for(const c of cand){const dx=c.x-o.x,dz=c.z-o.z,d=Math.hypot(dx,dz);if(d>2.1)continue;if(d>.5&&(dx*fx+dz*fz)/d<.3)continue;if(c.lk==null&&!los(o.x,o.z,c.x,c.z))continue;if(d<bd){bd=d;best=c;}}
  {let li=-1,ld=1.7;LOCKERS.forEach((L,i)=>{const f=lkFront(L),dx=L.x-o.x,dz=L.z-o.z,d=Math.hypot(f.x-o.x,f.z-o.z);if(d<ld&&(dx*fx+dz*fz)/Math.hypot(dx,dz)>.5){ld=d;li=i;}});if(li>=0)bcast({t:'lkfx',i:li,k:'open'});}
+ for(let i=HS.dolls.length-1;i>=0;i--){const d=HS.dolls[i];const dx=d.x-o.x,dz=d.z-o.z,dd=Math.hypot(dx,dz);if(dd<1.5&&(dd<.5||(dx*fx+dz*fz)/dd>.2)){HS.dolls.splice(i,1);for(const r in HS.rv)if(HS.rv[r].d===d){delete HS.rv[r];sendTo(r,{t:'rvX'});}bcast({t:'burn',id:d.id,x:d.x,z:d.z});}}
  if(best&&best.lk!=null){delete HS.lk[best.k];LOCKERS[best.lk].occ=null;const f=lkFront(LOCKERS[best.lk]);HS.pos[best.k].x=f.x;HS.pos[best.k].z=f.z;best.x=f.x;best.z=f.z;}
  if(!best){HS.st.miss++;HS.stun=CFG.grabMiss;sendTo(id,{t:'lock',dur:CFG.grabMiss,k:'miss'});bcast({t:'grabR',k:'miss'});return;}
  if(best.body){S.players[best.k].alive=false;HS.caught.push(best.k);if(!HS.revived[best.k])HS.dolls.push({id:best.k,x:best.x,z:best.z});HS.st.at[best.k]=Math.round(CFG.hunt-S.tl);for(const d in HS.dec)if(HS.dec[d].o===best.k)popDecoy(d,'gone');bcast({t:'caught',id:best.k,x:best.x,z:best.z,players:pubPlayers()});HS.stun=CFG.grabHold;sendTo(id,{t:'lock',dur:CFG.grabHold,k:'hold'});if(!runnerBodies().length)hostEnd('oni','all');}
@@ -874,7 +876,7 @@ function hostEnd(win,why){if(S.phase==='end')return;S.phase='end';const surv=run
  bcast({t:'end',win,why,oni:S.oni,surv,caught:HS.caught,used:HS.decUsed,st:HS.st,players:pubPlayers()});}
 function hostTick(dt){
  for(const k in HS.cd)HS.cd[k]=Math.max(0,HS.cd[k]-dt);for(const k in HS.frz)HS.frz[k]=Math.max(0,HS.frz[k]-dt);for(const k in HS.frzImm)HS.frzImm[k]=Math.max(0,HS.frzImm[k]-dt);HS.stun=Math.max(0,HS.stun-dt);if(HS.frzW){HS.frzW.t-=dt;if(HS.frzW.t<=0){const w=HS.frzW;HS.frzW=null;doFrz(w.id);}}if(HS.grab){HS.grab.t-=dt;if(HS.grab.t<=0){const gid=HS.grab.id;HS.grab=null;doCatch(gid);}}
- for(const k in HS.lkCd)HS.lkCd[k]=Math.max(0,HS.lkCd[k]-dt);if(S.phase==='hunt')reviveTick(dt);
+ for(const k in HS.lkCd)HS.lkCd[k]=Math.max(0,HS.lkCd[k]-dt);HS.rage=Math.max(0,(HS.rage||0)-dt);if(S.phase==='hunt')reviveTick(dt);
  for(const k in HS.lk){HS.lkT[k]+=dt;if(HS.lkT[k]>=CFG.lkMax){exitLocker(k,true);}else if(BS[k]&&HS.lkT[k]>(BS[k].lkStay||14))exitLocker(k,false);}
  if(S.phase==='hide'||S.phase==='hunt'){for(const k in BS){if(k===S.oni||!alive(k)||HS.lk[k]!=null||(HS.lkCd[k]||0)>0)continue;const p=HS.pos[k];if(!p)continue;
    for(const L of LOCKERS){if(L.occ)continue;const f=lkFront(L);if(Math.hypot(f.x-p.x,f.z-p.z)<1.0&&Math.random()<dt*1.5){BS[k].lkStay=8+Math.random()*14;toggleLocker(k);break;}}}
@@ -949,7 +951,7 @@ function botOni(id,b,p,dt){if(S.phase!=='hunt'||HS.stun>0){p.mv=0;return;}
    if(!b.path||b.pt>=b.path.length){const pool=NODES.filter(n=>n.z<1.5&&Math.hypot(n.x-p.x,n.z-p.z)>5);const n=pick(pool);b.path=findPath(p.x,p.z,n.x,n.z);b.pt=0;}}}
  if(b.ping)b.ping.t-=dt;if(b.mem)b.mem.t-=dt;
  const run=b.tgt&&(b.st===undefined?1:b.st)>0;b.st=clamp((b.st===undefined?1:b.st)+(run?-dt/4.5:dt/9),0,1);if(!b.tgt&&b.st<.35)b.st=Math.min(1,b.st+dt/9);
- if(b.lunge>0){b.lunge-=dt;if(b.lunge<.14){p.x+=-Math.sin(p.yaw)*4.6*dt;p.z+=-Math.cos(p.yaw)*4.6*dt;solve(p,.3,'oni');}}b.ogp=(b.ogp||0)+dt*Math.PI*2/(run?.67:.9);const tv=(run?CFG.oniRun:CFG.oni*(b.tgt?1:.75))*DF.sp;b.ov=(b.ov==null||isNaN(b.ov)?tv:b.ov)+(tv-(b.ov==null||isNaN(b.ov)?tv:b.ov))*Math.min(1,dt*3);followPath(p,b.ov*(1+.18*Math.sin(b.ogp)),dt,'oni',b);if(b.tgt){const ty=Math.atan2(-(b.tgt.x-p.x),-(b.tgt.z-p.z));p.yaw+=angD(ty,p.yaw)*Math.min(1,dt*8);}}
+ if(b.lunge>0){b.lunge-=dt;if(b.lunge<.14){p.x+=-Math.sin(p.yaw)*4.6*dt;p.z+=-Math.cos(p.yaw)*4.6*dt;solve(p,.3,'oni');}}b.ogp=(b.ogp||0)+dt*Math.PI*2/(run?.67:.9);const tv=(run?CFG.oniRun:CFG.oni*(b.tgt?1:.75))*DF.sp*(HS.rage>0?1.12:1);b.ov=(b.ov==null||isNaN(b.ov)?tv:b.ov)+(tv-(b.ov==null||isNaN(b.ov)?tv:b.ov))*Math.min(1,dt*3);followPath(p,b.ov*(1+.18*Math.sin(b.ogp)),dt,'oni',b);if(b.tgt){const ty=Math.atan2(-(b.tgt.x-p.x),-(b.tgt.z-p.z));p.yaw+=angD(ty,p.yaw)*Math.min(1,dt*8);}}
 function botHearPing(pts,k){const b=BS[S.oni];if(!b||!pts.length)return;const p=HS.pos[S.oni];let best=null,bd=1e9;for(const q of pts){const d=Math.hypot(q[0]-p.x,q[1]-p.z);if(d<bd){bd=d;best=q;}}if(best){b.ping={x:best[0],z:best[1],t:12};b.pingGo=0;}}
 
 /* ================= client ================= */
@@ -966,7 +968,7 @@ function clientRecv(m){switch(m.t){
  case 'pop':{if(m.why==='catch')playOnce(ENT['b:'+S.oni],'Hit_Head',1.3);const e=ENT['d:'+m.did];if(e){delete ENT['d:'+m.did];ENT['x:d'+m.did+':'+Date.now()]=e;e.paper=.4;e.label&&(e.label.visible=false);spawnPaper(e.x,e.z,pcol(m.o));setTimeout(()=>dropDoll(e.x,e.z,pn(m.o),pcol(m.o),true),250);}SND.pop(m.x,m.z);
   if(m.o===S.me){LC.myDec=LC.myDec.filter(d=>d!==m.did);if(LC.ctl===m.did){LC.ctl=null;}feed(m.why==='catch'?TR('身代わりが捕まった！ 形代が燃え尽きた','Your stand-in was caught! The paper doll burned away'):m.why==='frz'?TR('金縛りで身代わりが消された','The Hold Still power destroyed your stand-in'):TR('身代わりが消えた','Your stand-in vanished'),'red');}
   else if(amOni()&&m.why==='catch'&&!tip('o3','つかんだのは身代わりだった。放送やくしゃみで光るのは本体だけ。本物を見抜こう','That was a stand-in. Only real bodies light up on PA calls and sneezes.'))feed(TR('……形代だった！','…Just a paper doll!'),'red');else if(amOni()&&m.why==='frz')feed(TR('金縛りで身代わりを見破った','The Hold Still power exposed a stand-in'),'gold');hud();break;}
- case 'caught':{RVD.push({id:m.id,x:m.x,z:m.z});const oe0=ENT['b:'+S.oni];if(oe0){if(oe0.grabT!=null)oe0.gk='hold';else{oe0.grabT=CFG.grabWind;oe0.gk='hold';}}S.players=m.players;SND.catch();const e=ENT['b:'+m.id];const oe=oe0||(S.oni===S.me?{x:B.x,z:B.z}:null);
+ case 'caught':{RVD.push({id:m.id,x:m.x,z:m.z});if(amOni()&&!LC.burnTip){LC.burnTip=1;setTimeout(()=>feed(TR('形代の上でつかむと燃やせる。燃やせば仲間に復活されない','Grab at a paper doll to burn it — then no one can bring that student back'),'gold'),2200);}const oe0=ENT['b:'+S.oni];if(oe0){if(oe0.grabT!=null)oe0.gk='hold';else{oe0.grabT=CFG.grabWind;oe0.gk='hold';}}S.players=m.players;SND.catch();const e=ENT['b:'+m.id];const oe=oe0||(S.oni===S.me?{x:B.x,z:B.z}:null);
    if(e){delete ENT['b:'+m.id];ENT['x:'+m.id+':'+Date.now()]=e;startDying(e,oe,m.id);}else{spawnPuff(m.x,m.z,0x3a2030);dropDoll(m.x,m.z,pn(m.id),pcol(m.id));}
    if(m.id===S.me){LC.inLk=null;lkOverlay(false,0);}if(m.id===S.me)LC.caught={t:0,ox:oe?oe.x:m.x,oz:oe?oe.z:m.z-1};}
   if(m.id===S.me){LC.ctl=null;setTimeout(()=>banner(TR('名前を呼ばれた…','Your name was called…'),3),1500);}else feed(TR(`${pn(m.id)}が名前を呼ばれた`,`${pn(m.id)}'s name was called`),'red');hud();break;
@@ -977,6 +979,10 @@ function clientRecv(m){switch(m.t){
  case 'lunge':LC.ga=0;LC.gaK='wind';LC.lunge=0;break;
  case 'lock':LC.stun=Math.max(LC.stun,m.dur);if(m.k==='eye')feed(TR('金縛りをためている…','Charging Hold Still…'),'');if(m.k==='wind'){LC.ga=0;LC.gaK='wind';}if(m.k==='miss'){LC.gaK='miss';LC.ga=CFG.grabWind;feed(TR('空振り！ 少しのあいだ動けない','Missed! You can\'t move for a moment'),'');}if(m.k==='hold'){LC.gaK='hold';LC.ga=CFG.grabWind;}break;
  case 'grab':{const e=ENT['b:'+S.oni];if(e){e.grabT=0;e.gk='';}SND.whoosh&&SND.whoosh(e?e.x:cam.position.x,e?e.z:cam.position.z);break;}
+ case 'rage':LC.rage=m.dur;feed(TR(`名前を取り戻された…！ 怒りで${m.dur}秒間、足が速い`,`A name was taken back… Rage: faster for ${m.dur} s`),'red');break;
+ case 'burn':{RVD.splice(0,RVD.length,...RVD.filter(r=>r.id!==m.id));let bi=-1,bd=2.5;DOLLS.forEach((d,i)=>{if(d.torn||d.gone)return;const dd=Math.hypot(d.x-m.x,d.z-m.z);if(dd<bd){bd=dd;bi=i;}});
+  if(bi>=0){const d=DOLLS[bi];d.gone=1;scene.remove(d.m);}for(let i=0;i<3;i++)setTimeout(()=>spawnPuff(m.x,m.z,0x5a1a2a),i*90);
+  feed(TR(`${pn(m.id)}の形代が燃やされた…もう名前は戻らない`,`${pn(m.id)}'s paper doll was burned… their name is gone for good`),amOni()?'gold':'red');break;}
  case 'rvS':LC.rv={t:0,dur:m.dur,who:m.who};feed(TR(`${pn(m.who)}の形代に名前を書き戻している…動かないで`,`Writing ${pn(m.who)}'s name back… stay still`),'cy');break;
  case 'rvX':if(LC.rv)feed(TR('中断した','Interrupted'),'');LC.rv=null;break;
  case 'revive':{S.players=m.players;if(m.by===S.me){REC.rv=(REC.rv||0)+1;saveRec();}RVD.splice(0,RVD.length,...RVD.filter(r=>r.id!==m.id));LC.rv=null;
@@ -1172,7 +1178,7 @@ function applyLang(){document.documentElement.lang=lang;document.querySelectorAl
   <p><b>オヨビさん（鬼）</b>：足が速く、机を飛び越え、暗闇が見える。<b>千里眼</b>（近くの本体が壁越しに見える）、<b>金縛り</b>（0.6秒ためてから、前方8mの相手を1.5秒止める。身代わりは消える）、<b>瞬歩</b>（一瞬で前へ）。身代わりをつかむと少しのあいだ動けない。</p>
   <p><b>金縛りのルール</b>：①ためる間は鬼も動けず、キィィンという予兆の音が鳴る ②<b>しゃがんでいる相手には効かない</b> ③一度かかった人は10秒間かからない ④次に使えるまで30秒。</p>
   <p><b>鬼の目</b>：鬼には、走ったり歩いたりした生徒の青白く光る足あとが数秒見える（しゃがみ歩きなら残らない）。つかみかかると、前方の近い相手に自動で向き直る。</p>
-  <p><b>仲間を助ける</b>：捕まった人の場所には名前入りの形代が残る。その上で E（スマホはボタン）を押して3秒動かずにいると、その人が復活する（1人1回まで。鬼には場所が知られる）。</p>
+  <p><b>仲間を助ける</b>：捕まった人の場所には名前入りの形代が残る。その上で E（スマホはボタン）を押して5秒動かずにいると、その人が復活する（1人1回まで。復活した人は身代わりなしで戻る）。鬼には場所が知られ、怒りで15秒間速くなる。鬼が形代の上でつかむと形代は燃え、もう復活できない。</p>
   <p><b>今夜の怪異</b>（ロビーで選ぶ・おまかせも可）：停電の夜／霧の夜／早足の鬼（金縛りなし）／形代まつり（身代わり5つまで）／よく鳴る放送（25秒ごと）。</p>
   <p><b>掃除用具ロッカー</b>（教室の後ろ・廊下・図書室・倉庫）：近くで E（スマホはボタン）で隠れる。外からは見えないが、鬼に扉の前でつかまれると見つかる。息が続くのは25秒まで。</p>
   <p><b>ジャンプ</b>（Space）で机を飛び越えられる。校舎の東側には<b>図書室・理科室・倉庫</b>があり、本棚のすき間や実験台の下にも隠れられる。足音は近いほど大きく、壁の向こうだとこもって聞こえる。</p>
@@ -1183,7 +1189,7 @@ function applyLang(){document.documentElement.lang=lang;document.querySelectorAl
   <p><b>The Caller</b> is fast, vaults desks and sees in the dark. Powers: <b>Roll Call</b> (nearby bodies through walls), <b>Hold Still</b> (after a 0.6 s charge, freezes anyone ahead within 8 m for 1.5 s and destroys stand-ins), <b>Static Step</b> (a quick blink forward). Grabbing a stand-in stuns it briefly.</p>
   <p><b>Hold Still rules</b>: (1) the demon can't move while charging and a shrill ring warns everyone nearby (2) <b>it doesn't work on crouching players</b> (3) once frozen, you're immune for 10 s (4) 30 s cooldown.</p>
   <p><b>The Caller's eyes</b>: the Caller sees glowing blue footprints where students walked or ran for a few seconds (crouch-walking leaves none). A lunge turns toward the nearest target in front.</p>
-  <p><b>Save a friend</b>: a caught student leaves a paper doll with their name. Stand on it, press E (or the button) and stay still for 3 s to bring them back (once per student; the Caller hears where).</p>
+  <p><b>Save a friend</b>: a caught student leaves a paper doll with their name. Stand on it, press E (or the button) and stay still for 5 s to bring them back (once per student; they return with no stand-ins). The Caller hears where and is enraged — faster for 15 s. If the Caller grabs at a doll, it burns and that student can't come back.</p>
   <p><b>Tonight's anomaly</b> (pick one in the lobby, or let it surprise you): Blackout / Night of Fog / Swift Caller (no Hold Still) / Paper Doll Festival (up to 5 stand-ins) / Restless PA (every 25 s).</p>
   <p><b>Cleaning lockers</b> (back of classrooms, corridor, library, storeroom): press E (or the button) nearby to hide. You're invisible from outside, but the Caller finds you if it grabs at the door. You can only hold your breath for 25 s.</p>
   <p><b>Jump</b> (Space) to hop over desks. The east wing has a <b>library, science room and storeroom</b> with more places to hide: between shelves and under lab benches. Footsteps get louder as people get closer and sound muffled through walls.</p>
@@ -1257,7 +1263,7 @@ function frame(now){HANDS.visible=false;const dt=Math.min(.05,(now-last)/1000);l
   const want=(keys.ShiftLeft||keys.ShiftRight||LC.touchSpr)&&!c.cr&&l>.1;
   if(want&&LC.stam>0){LC.stam=Math.max(0,LC.stam-dt/4.5);}else LC.stam=Math.min(1,LC.stam+dt/(l>.1?9:5));
   const sprint=want&&LC.stam>0;B.spr=sprint&&!LC.ctl&&!oni?1:0;
-  let sp=oni?(sprint?CFG.oniRun:CFG.oni):c.cr?CFG.crawl:sprint?CFG.sprint:CFG.walk;
+  LC.rage=Math.max(0,(LC.rage||0)-dt);let sp=oni?(sprint?CFG.oniRun:CFG.oni)*(LC.rage>0?1.12:1):c.cr?CFG.crawl:sprint?CFG.sprint:CFG.walk;
   // while grabbing the demon keeps moving (a bit slower while rearing back), then lunges forward
   if(oni&&LC.lunge!=null){LC.lunge+=dt;const W=CFG.grabWind;const tg=aimTarget(c);if(tg){const want=Math.atan2(-(tg.x-c.x),-(tg.z-c.z));c.yaw+=angD(want,c.yaw)*(LC.lunge<W-.06?Math.min(1,dt*9):1);}
    if(LC.lunge<W)sp*=.8;else if(LC.lunge<W+.14){const sn=Math.sin(c.yaw),cs=Math.cos(c.yaw);c.x+=-sn*4.6*dt;c.z+=-cs*4.6*dt;}else{LC.lunge=null;send({t:'ctGo',x:+c.x.toFixed(2),z:+c.z.toFixed(2),yaw:+c.yaw.toFixed(3)});}}
