@@ -102,6 +102,7 @@ input[type=range]{width:100%;padding:0;accent-color:#7fe3ff}
 #endTitle{font-family:"Klee One",serif;font-size:clamp(34px,8vw,54px);line-height:1.15;margin:6px 0}
 .rep{display:grid;gap:4px;margin:12px 0;padding:12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--line);text-align:left}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.awards{display:grid;gap:6px;margin:10px 0 2px}.aw{display:grid;grid-template-columns:28px auto 1fr;gap:2px 8px;align-items:baseline;padding:6px 10px;border-radius:10px;background:rgba(255,255,255,.05);text-align:left}.aw .ai{grid-row:span 2;font-size:20px}.aw .at{font-size:12px;opacity:.75}.aw b{grid-column:3}.aw .small{grid-column:2/4}
 </style>
 </head>
 <body>
@@ -158,7 +159,7 @@ input[type=range]{width:100%;padding:0;accent-color:#7fe3ff}
   <div class="dim" id="endSub"></div>
   <div id="endTitle"></div>
   <div class="rep" id="endBody"></div>
-  <div class="row" style="justify-content:center"><button class="btn main" id="again" data-t="もう一回|Play again">もう一回</button></div>
+  <div class="row" style="justify-content:center"><button class="btn main" id="again" data-t="もう一回|Play again">もう一回</button><button class="btn" id="shareBtn" data-t="結果をシェア|Share result">結果をシェア</button></div>
  </div>
 </div>
 
@@ -744,7 +745,7 @@ function hostLobby(){S.phase='lobby';for(const id in S.players){if(S.players[id]
 function hostStart(){const ids=Object.keys(S.players);if(ids.length<2)return;
  let oni;if(S.oniPick==='me')oni='H';else if(S.oniPick==='cpu'&&ids.some(k=>S.players[k].bot))oni=pick(ids.filter(k=>S.players[k].bot));else oni=pick(ids);
  if(QS.get('oni'))oni=QS.get('oni')==='me'?'H':(ids.find(k=>S.players[k].bot)||oni);
- DF=DIFF[S.diff]||DIFF.normal;S.oni=oni;HS.dec={};HS.items=[];HS.ch={};HS.cd={1:0,2:0,3:0};HS.frz={};HS.frzImm={};HS.frzW=null;HS.stun=0;HS.grab=null;HS.caught=[];HS.decUsed={};HS.sneeze={};HS.runT={};for(const k in BS)delete BS[k];
+ DF=DIFF[S.diff]||DIFF.normal;S.oni=oni;HS.dec={};HS.items=[];HS.ch={};HS.cd={1:0,2:0,3:0};HS.frz={};HS.frzImm={};HS.frzW=null;HS.stun=0;HS.grab=null;HS.caught=[];HS.decUsed={};HS.st={fool:{},dodge:{},grabs:0,miss:0,t0:0,at:{}};HS.sneeze={};HS.runT={};for(const k in BS)delete BS[k];
  const runners=ids.filter(k=>k!==oni);
  ids.forEach(id=>{S.players[id].alive=true;HS.ch[id]=CFG.chg;});
  runners.forEach((id,i)=>{HS.pos[id]={x:-1.1+(i%4)*.73,z:-1.5-Math.floor(i/4)*1.1,yaw:0,pitch:0,cr:0,fl:1,spr:0,mv:0};HS.sneeze[id]=20+Math.random()*10;});
@@ -761,13 +762,13 @@ function hostDecoy(id){if((S.phase!=='hide'&&S.phase!=='hunt')||id===S.oni||!ali
  for(const k in HS.dec)if(HS.dec[k].o===id)HS.dec[k].ctl=false;
  HS.dec[did]={o:id,x:q.x,z:q.z,yaw:p.yaw,pitch:0,cr:0,fl:p.fl,ctl:true,path:[],pt:0,wait:0};HS.ch[id]--;HS.decUsed[id]=(HS.decUsed[id]||0)+1;
  sendTo(id,{t:'decoyR',ok:1,did,x:q.x,z:q.z,yaw:p.yaw,ch:HS.ch[id]});bcast({t:'fx',k:'decoy',x:q.x,z:q.z,o:id});}
-function popDecoy(did,why){const d=HS.dec[did];if(!d)return;delete HS.dec[did];bcast({t:'pop',did,x:d.x,z:d.z,o:d.o,why});}
-function hostCatch(id){if(S.phase!=='hunt'||HS.stun>0||HS.grab)return;HS.grab={id,t:CFG.grabWind};HS.stun=CFG.grabWind;sendTo(id,{t:'lock',dur:CFG.grabWind,k:'wind'});bcast({t:'grab'});}
+function popDecoy(did,why){const d=HS.dec[did];if(!d)return;if(why==='catch'&&HS.st)HS.st.fool[d.o]=(HS.st.fool[d.o]||0)+1;delete HS.dec[did];bcast({t:'pop',did,x:d.x,z:d.z,o:d.o,why});}
+function hostCatch(id){if(S.phase!=='hunt'||HS.stun>0||HS.grab)return;HS.grab={id,t:CFG.grabWind};HS.st.grabs++;HS.stun=CFG.grabWind;sendTo(id,{t:'lock',dur:CFG.grabWind,k:'wind'});bcast({t:'grab'});}
 function doCatch(id){if(S.phase!=='hunt')return;const o=HS.pos[id];if(!o)return;const fx=-Math.sin(o.yaw),fz=-Math.cos(o.yaw);let best=null,bd=1e9;
  const cand=[];runnerBodies().forEach(k=>cand.push({k,body:1,x:HS.pos[k].x,z:HS.pos[k].z}));for(const d in HS.dec)cand.push({k:d,body:0,x:HS.dec[d].x,z:HS.dec[d].z});
  for(const c of cand){const dx=c.x-o.x,dz=c.z-o.z,d=Math.hypot(dx,dz);if(d>1.9)continue;if(d>.5&&(dx*fx+dz*fz)/d<.3)continue;if(!los(o.x,o.z,c.x,c.z))continue;if(d<bd){bd=d;best=c;}}
- if(!best){HS.stun=CFG.grabMiss;sendTo(id,{t:'lock',dur:CFG.grabMiss,k:'miss'});bcast({t:'grabR',k:'miss'});return;}
- if(best.body){S.players[best.k].alive=false;HS.caught.push(best.k);for(const d in HS.dec)if(HS.dec[d].o===best.k)popDecoy(d,'gone');bcast({t:'caught',id:best.k,x:best.x,z:best.z,players:pubPlayers()});HS.stun=CFG.grabHold;sendTo(id,{t:'lock',dur:CFG.grabHold,k:'hold'});if(!runnerBodies().length)hostEnd('oni','all');}
+ if(!best){HS.st.miss++;HS.stun=CFG.grabMiss;sendTo(id,{t:'lock',dur:CFG.grabMiss,k:'miss'});bcast({t:'grabR',k:'miss'});return;}
+ if(best.body){S.players[best.k].alive=false;HS.caught.push(best.k);HS.st.at[best.k]=Math.round(CFG.hunt-S.tl);for(const d in HS.dec)if(HS.dec[d].o===best.k)popDecoy(d,'gone');bcast({t:'caught',id:best.k,x:best.x,z:best.z,players:pubPlayers()});HS.stun=CFG.grabHold;sendTo(id,{t:'lock',dur:CFG.grabHold,k:'hold'});if(!runnerBodies().length)hostEnd('oni','all');}
  else{popDecoy(best.k,'catch');HS.stun=CFG.stun;sendTo(id,{t:'stun',dur:CFG.stun});}}
 function hostAb(id,k){if(S.phase!=='hunt'||HS.stun>0||!(k>=1&&k<=3))return;if(HS.cd[k]>0)return;HS.cd[k]=CFG.cd[k];const o=HS.pos[id];
  sendTo(id,{t:'abR',k,cd:CFG.cd[k]});
@@ -782,11 +783,11 @@ function doFrz(id){if(S.phase!=='hunt')return;const o=HS.pos[id];if(!o)return;co
  const inCone=(x,z)=>{const dx=x-o.x,dz=z-o.z,d=Math.hypot(dx,dz);return d<CFG.frzRange&&(d<1||(dx*fx+dz*fz)/d>.78)&&los(o.x,o.z,x,z);};
  bcast({t:'fx',k:'frz',x:o.x,z:o.z,yaw:o.yaw});
  runnerBodies().forEach(r=>{const p=HS.pos[r];if(!inCone(p.x,p.z))return;
-  if(p.cr){sendTo(r,{t:'frzDodge',k:'cr'});return;}if(HS.frzImm[r]>0){sendTo(r,{t:'frzDodge',k:'imm'});return;}
+  if(p.cr){HS.st.dodge[r]=(HS.st.dodge[r]||0)+1;sendTo(r,{t:'frzDodge',k:'cr'});return;}if(HS.frzImm[r]>0){sendTo(r,{t:'frzDodge',k:'imm'});return;}
   HS.frz[r]=CFG.frz;HS.frzImm[r]=CFG.frz+CFG.frzImm;bcast({t:'frz',id:r,dur:CFG.frz});});
  for(const d in HS.dec){const q=HS.dec[d];if(!q.cr&&inCone(q.x,q.z))popDecoy(d,'frz');}}
 function hostEnd(win,why){if(S.phase==='end')return;S.phase='end';const surv=runnerBodies();
- bcast({t:'end',win,why,oni:S.oni,surv,caught:HS.caught,used:HS.decUsed,players:pubPlayers()});}
+ bcast({t:'end',win,why,oni:S.oni,surv,caught:HS.caught,used:HS.decUsed,st:HS.st,players:pubPlayers()});}
 function hostTick(dt){
  for(const k in HS.cd)HS.cd[k]=Math.max(0,HS.cd[k]-dt);for(const k in HS.frz)HS.frz[k]=Math.max(0,HS.frz[k]-dt);for(const k in HS.frzImm)HS.frzImm[k]=Math.max(0,HS.frzImm[k]-dt);HS.stun=Math.max(0,HS.stun-dt);if(HS.frzW){HS.frzW.t-=dt;if(HS.frzW.t<=0){const w=HS.frzW;HS.frzW=null;doFrz(w.id);}}if(HS.grab){HS.grab.t-=dt;if(HS.grab.t<=0){const gid=HS.grab.id;HS.grab=null;doCatch(gid);}}
  if(S.phase!=='hide'&&S.phase!=='hunt')return;
@@ -993,9 +994,24 @@ function onEnd(m){S.phase='end';S.players=m.players;showLayer('end');hudOff();$(
  $('#endBody').innerHTML=`<div>${why}</div><div>${TR('鬼','Caller')}： <b style="color:${pcol(m.oni)}">${esc(pn(m.oni))}</b></div>`+
   `<div>${TR('朝まで隠れきった','Made it to morning')}： ${m.surv.length?m.surv.map(id=>`<b style="color:${pcol(id)}">${esc(pn(id))}</b>`).join('、'):'—'}</div>`+
   `<div>${TR('名前を呼ばれた順','Names called')}： ${m.caught.length?m.caught.map(id=>esc(pn(id))).join(' → '):'—'}</div>`+
-  `<div class="dim small">${TR('使った身代わり','Stand-ins used')}： ${Object.keys(m.used).map(id=>`${esc(pn(id))}×${m.used[id]}`).join('、')||'0'}</div>`;
+  `<div class="dim small">${TR('使った身代わり','Stand-ins used')}： ${Object.keys(m.used).map(id=>`${esc(pn(id))}×${m.used[id]}`).join('、')||'0'}</div>`+awardsHtml(m);
+ LC.share=shareText(m,iWin);
  $('#again').hidden=!S.host;if(!S.host)$('#endBody').innerHTML+=`<div class="dim small">${TR('ホストが次を始めるのを待っています','Waiting for the host')}</div>`;
  iWin?SND.bells([523.25,659.25,783.99],.12,.18):SND.catch();}
+// small awards so every round ends with a story
+function awardsHtml(m){const st=m.st;if(!st)return '';const A=[],top=o=>{let b=null;for(const k in o)if(!b||o[k]>o[b])b=k;return b;};
+ const f=top(st.fool);if(f)A.push(['🎭',TR('名演技賞','Best Performance'),`${esc(pn(f))}`,TR(`身代わりで鬼を${st.fool[f]}回だました`,`fooled the Caller with stand-ins ${st.fool[f]}×`)]);
+ const d=top(st.dodge);if(d)A.push(['🙇',TR('すりぬけ賞','Ducked It'),`${esc(pn(d))}`,TR(`しゃがんで金縛りを${st.dodge[d]}回かわした`,`dodged Hold Still ${st.dodge[d]}× by crouching`)]);
+ if(m.surv.length)A.push(['🌅',TR('朝まで生きのびた','Saw the sunrise'),m.surv.map(id=>esc(pn(id))).join('、'),'']);
+ else if(m.caught.length){const l=m.caught[m.caught.length-1];A.push(['⏳',TR('最後まで残った','Last one standing'),esc(pn(l)),st.at[l]!=null?TR(`${st.at[l]}秒まで逃げた`,`held out ${st.at[l]} s`):'']);}
+ A.push(['👹',TR('鬼のつかみ','Caller\'s grabs'),esc(pn(m.oni)),TR(`${st.grabs}回つかみかかり、${m.caught.length}人つかまえた（空振り${st.miss}回）`,`${st.grabs} lunges, ${m.caught.length} caught, ${st.miss} misses`)]);
+ return `<div class="awards">${A.map(a=>`<div class="aw"><span class="ai">${a[0]}</span><span class="at">${a[1]}</span><b>${a[2]}</b><span class="dim small">${a[3]}</span></div>`).join('')}</div>`;}
+function shareText(m,iWin){const n=m.surv.length,tot=Object.keys(m.players||{}).length-1,me=S.me===m.oni;
+ return TR(`MIDNIGHT ROLL CALL｜0時の呼び出し で${me?'鬼になって':''}${iWin?'勝った！':'負けた…'} 朝まで隠れきった生徒 ${n}/${tot}人、鬼の空振り ${m.st?m.st.miss:0}回。`,
+  `${iWin?'Won':'Lost'} a round of MIDNIGHT ROLL CALL${me?' as the Caller':''}! ${n}/${tot} students made it to morning, the Caller missed ${m.st?m.st.miss:0} grabs.`);}
+function doShare(){const url='https://pochitto-games.itch.io/midnight-roll-call',text=(LC.share||'MIDNIGHT ROLL CALL')+' #MidnightRollCall';
+ if(navigator.share&&/Mobi|Android|iPhone/i.test(navigator.userAgent)){navigator.share({text,url}).catch(()=>{});return;}
+ window.open('https://twitter.com/intent/tweet?text='+encodeURIComponent(text)+'&url='+encodeURIComponent(url),'_blank','noopener');}
 function applyLang(){document.documentElement.lang=lang;document.querySelectorAll('[data-t]').forEach(e=>{const [j,en]=e.dataset.t.split('|');e.textContent=TR(j,en);});
  $('#langBtn').textContent=lang==='en'?'日本語':'English';$('#name').placeholder=TR('例：たなか','e.g. Alex');
  $('#rulesBody').innerHTML=TR(
@@ -1044,7 +1060,7 @@ cv.addEventListener('touchend',tend);cv.addEventListener('touchcancel',tend);
 
 /* ================= buttons ================= */
 function startSolo(){initAudio();err('');const name=myName();S.host=true;S.solo=true;S.code='SOLO';S.me='H';S.players={H:{name,ci:0,alive:true}};S.oniPick='rand';toLobby();for(let i=0;i<5;i++)addBot();}
-$('#solo').onclick=startSolo;$('#qmBtn').onclick=quickMatch;$('#mkRoom').onclick=createRoom;$('#joinRoom').onclick=joinRoom;$('#code').addEventListener('keydown',e=>{if(e.key==='Enter')joinRoom();});
+$('#solo').onclick=startSolo;$('#shareBtn').onclick=doShare;$('#qmBtn').onclick=quickMatch;$('#mkRoom').onclick=createRoom;$('#joinRoom').onclick=joinRoom;$('#code').addEventListener('keydown',e=>{if(e.key==='Enter')joinRoom();});
 $('#addBot').onclick=addBot;$('#rmBot').onclick=rmBot;$('#startBtn').onclick=()=>send({t:'start'});$('#again').onclick=()=>send({t:'again'});
 document.querySelectorAll('[data-oni]').forEach(b=>b.onclick=()=>send({t:'oniPick',v:b.dataset.oni}));
 $('#leave').onclick=()=>{try{peer&&peer.destroy();}catch(e){}location.href=location.pathname+(PSRV?'?ps='+PSRV:'');};
