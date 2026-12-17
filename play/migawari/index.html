@@ -967,7 +967,7 @@ function clientRecv(m){switch(m.t){
  case 'grab':{const e=ENT['b:'+S.oni];if(e){e.grabT=0;e.gk='';}SND.whoosh&&SND.whoosh(e?e.x:cam.position.x,e?e.z:cam.position.z);break;}
  case 'rvS':LC.rv={t:0,dur:m.dur,who:m.who};feed(TR(`${pn(m.who)}の形代に名前を書き戻している…動かないで`,`Writing ${pn(m.who)}'s name back… stay still`),'cy');break;
  case 'rvX':if(LC.rv)feed(TR('中断した','Interrupted'),'');LC.rv=null;break;
- case 'revive':{S.players=m.players;RVD.splice(0,RVD.length,...RVD.filter(r=>r.id!==m.id));LC.rv=null;
+ case 'revive':{S.players=m.players;if(m.by===S.me){REC.rv=(REC.rv||0)+1;saveRec();}RVD.splice(0,RVD.length,...RVD.filter(r=>r.id!==m.id));LC.rv=null;
   let bi=-1,bd=2.5;DOLLS.forEach((d,i)=>{if(d.torn||d.gone)return;const dd=Math.hypot(d.x-m.x,d.z-m.z);if(dd<bd){bd=dd;bi=i;}});if(bi>=0){const d=DOLLS[bi];d.gone=1;scene.remove(d.m);}
   spawnPuff(m.x,m.z,0xffe7a0);SND.bells&&SND.bells([659.25,783.99,987.77],.1,.12);
   feed(TR(`${pn(m.id)}の名前が出席簿に戻った！（${pn(m.by)}が助けた）`,`${pn(m.id)} is back on the roll! (saved by ${pn(m.by)})`),'gold');
@@ -1125,7 +1125,7 @@ function doShare(){const url='https://pochitto-games.itch.io/midnight-roll-call'
  if(navigator.share&&/Mobi|Android|iPhone/i.test(navigator.userAgent)){navigator.share({text,url}).catch(()=>{});return;}
  window.open('https://twitter.com/intent/tweet?text='+encodeURIComponent(text)+'&url='+encodeURIComponent(url),'_blank','noopener');}
 // ---- saved record and titles (this browser only) ----
-let REC={games:0,wins:0,surv:0,oni:0,oniWin:0,caught:0,fool:0,dodge:0,lk:0,sweep:0,titles:{}};try{Object.assign(REC,JSON.parse(localStorage.getItem('migawari-rec')||'{}'));}catch(e){}
+let REC={rv:0,games:0,wins:0,surv:0,oni:0,oniWin:0,caught:0,fool:0,dodge:0,lk:0,sweep:0,titles:{}};try{Object.assign(REC,JSON.parse(localStorage.getItem('migawari-rec')||'{}'));}catch(e){}
 const saveRec=()=>{try{localStorage.setItem('migawari-rec',JSON.stringify(REC));}catch(e){}};
 const TITLES=[
  ['first','🕛','初めての夜','First Night','1回遊ぶ','Play once',r=>r.games>=1],
@@ -1144,7 +1144,7 @@ function recordGame(m){const me=S.me,isOni=me===m.oni,st=m.st||{};REC.games++;
  else{if(m.surv.includes(me))REC.surv++;REC.fool+=(st.fool&&st.fool[me])||0;REC.dodge+=(st.dodge&&st.dodge[me])||0;}
  const got=[];TITLES.forEach(t=>{if(!REC.titles[t[0]]&&t[6](REC)){REC.titles[t[0]]=Date.now();got.push(t);}});saveRec();return got;}
 function renderRecs(){const r=REC,pct=r.games?Math.round(r.wins/r.games*100):0;
- $('#recStats').innerHTML=[[TR('遊んだ回数','Games'),r.games],[TR('勝ち','Wins'),`${r.wins}（${pct}%）`],[TR('朝まで隠れきった','Survived'),r.surv],[TR('身代わりでだました','Fooled with stand-ins'),r.fool],[TR('金縛りをかわした','Dodged Hold Still'),r.dodge],[TR('ロッカーに隠れた','Hid in lockers'),r.lk],[TR('鬼になった','Played the Caller'),r.oni],[TR('鬼でつかまえた','Caught as the Caller'),r.caught]]
+ $('#recStats').innerHTML=[[TR('遊んだ回数','Games'),r.games],[TR('勝ち','Wins'),`${r.wins}（${pct}%）`],[TR('朝まで隠れきった','Survived'),r.surv],[TR('身代わりでだました','Fooled with stand-ins'),r.fool],[TR('金縛りをかわした','Dodged Hold Still'),r.dodge],[TR('ロッカーに隠れた','Hid in lockers'),r.lk],[TR('仲間を助けた','Friends saved'),r.rv||0],[TR('鬼になった','Played the Caller'),r.oni],[TR('鬼でつかまえた','Caught as the Caller'),r.caught]]
   .map(x=>`<div><span class="dim small">${x[0]}</span><b>${x[1]}</b></div>`).join('');
  const n=TITLES.filter(t=>r.titles[t[0]]).length;
  $('#recTitles').innerHTML=`<div class="dim small" style="text-align:left">${TR('称号','Titles')} ${n}/${TITLES.length}</div>`+TITLES.map(t=>{const on=!!r.titles[t[0]];return `<div class="aw" style="${on?'':'opacity:.45'}"><span class="ai">${on?t[1]:'？'}</span><span class="at">${on?TR(t[2],t[3]):'？？？'}</span><b></b><span class="dim small">${TR(t[4],t[5])}</span></div>`;}).join('');}
