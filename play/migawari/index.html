@@ -817,6 +817,7 @@ const MODS={dark:['停電の夜','Blackout','明かりが消えた。生徒の�
 const CFG0={oni:CFG.oni,oniRun:CFG.oniRun,items:CFG.items,chg:CFG.chg,chgMax:CFG.chgMax,cast:CFG.cast};
 function applyMod(mod){Object.assign(CFG,CFG0);if(mod==='swift'){CFG.oni*=1.08;CFG.oniRun*=1.08;}if(mod==='dolls'){CFG.items=14;CFG.chg=3;CFG.chgMax=5;}if(mod==='loud')CFG.cast=Math.min(CFG.cast,25);}
 const modName=k=>MODS[k]?TR(MODS[k][0],MODS[k][1]):TR('なし','None');
+function needFor(n){return S.tut||n<=2?n:n-1;}
 function hostStart(){const ids=Object.keys(S.players);if(ids.length<2)return;
  const keys=Object.keys(MODS);S.modNow=S.mod==='rand'?keys[Math.random()*keys.length|0]:MODS[S.mod]?S.mod:'';applyMod(S.modNow);
  let oni;if(S.oniPick==='me')oni='H';else if(S.oniPick==='cpu'&&ids.some(k=>S.players[k].bot))oni=pick(ids.filter(k=>S.players[k].bot));else oni=pick(ids);
@@ -829,7 +830,7 @@ function hostStart(){const ids=Object.keys(S.players);if(ids.length<2)return;
  for(let i=0;i<CFG.items;i++)spawnItem();
  for(const id of ids)if(S.players[id].bot)BS[id]={path:[],pt:0,mode:'go',spot:null,wait:0,decT:6+Math.random()*14,stam:1,think:0};
  S.phase='hide';HS.timer=CFG.hide;HS.castT=CFG.cast;HS.soon=false;doorOpen=false;
- bcast({t:'start',oni,players:pubPlayers(),pos:HS.pos,hide:CFG.hide,items:HS.items,ch:CFG.chg,mod:S.modNow,chgMax:CFG.chgMax,cast:CFG.cast});}
+ HS.need=needFor(ids.length-1);bcast({t:'start',oni,need:HS.need,players:pubPlayers(),pos:HS.pos,hide:CFG.hide,items:HS.items,ch:CFG.chg,mod:S.modNow,chgMax:CFG.chgMax,cast:CFG.cast});}
 function spawnItem(){const used=new Set(HS.items.map(i=>i.s));const free=ISPOTS.map((s,i)=>i).filter(i=>!used.has(i));if(!free.length)return;const s=pick(free);HS.items.push({id:HS.nextItem++,s,x:ISPOTS[s].x,z:ISPOTS[s].z});}
 function oniPing(pts,k,dur){sendTo(S.oni,{t:'ping',pts,k,dur});if(S.players[S.oni]&&S.players[S.oni].bot)botHearPing(pts,k);for(const id in S.players)if(!S.players[id].alive&&id!==S.oni)sendTo(id,{t:'ping',pts,k,dur,spec:1});}
 // ---- bringing a caught friend back: stay still on their paper doll for 3 s ----
@@ -874,7 +875,7 @@ function doCatch(id){if(S.phase!=='hunt')return;const o=HS.pos[id];if(!o)return;
  if(REVIVE)for(let i=HS.dolls.length-1;i>=0;i--){const d=HS.dolls[i];const dx=d.x-o.x,dz=d.z-o.z,dd=Math.hypot(dx,dz);if(dd<1.5&&(dd<.5||(dx*fx+dz*fz)/dd>.2)){HS.dolls.splice(i,1);for(const r in HS.rv)if(HS.rv[r].d===d){delete HS.rv[r];sendTo(r,{t:'rvX'});}bcast({t:'burn',id:d.id,x:d.x,z:d.z});}}
  if(best&&best.lk!=null){delete HS.lk[best.k];LOCKERS[best.lk].occ=null;const f=lkFront(LOCKERS[best.lk]);HS.pos[best.k].x=f.x;HS.pos[best.k].z=f.z;best.x=f.x;best.z=f.z;}
  if(!best){HS.st.miss++;HS.stun=CFG.grabMiss;sendTo(id,{t:'lock',dur:CFG.grabMiss,k:'miss'});bcast({t:'grabR',k:'miss'});return;}
- if(best.body){S.players[best.k].alive=false;HS.caught.push(best.k);if(!HS.revived[best.k])HS.dolls.push({id:best.k,x:best.x,z:best.z});HS.st.at[best.k]=Math.round(CFG.hunt-S.tl);for(const d in HS.dec)if(HS.dec[d].o===best.k)popDecoy(d,'gone');bcast({t:'caught',id:best.k,x:best.x,z:best.z,players:pubPlayers()});HS.stun=CFG.grabHold;sendTo(id,{t:'lock',dur:CFG.grabHold,k:'hold'});if(!runnerBodies().length)hostEnd('oni','all');}
+ if(best.body){S.players[best.k].alive=false;HS.caught.push(best.k);if(!HS.revived[best.k])HS.dolls.push({id:best.k,x:best.x,z:best.z});HS.st.at[best.k]=Math.round(CFG.hunt-S.tl);for(const d in HS.dec)if(HS.dec[d].o===best.k)popDecoy(d,'gone');bcast({t:'caught',id:best.k,x:best.x,z:best.z,players:pubPlayers()});HS.stun=CFG.grabHold;sendTo(id,{t:'lock',dur:CFG.grabHold,k:'hold'});if(!runnerBodies().length)hostEnd('oni','all');else if(HS.caught.length>=HS.need)hostEnd('oni','quota');}
  else{popDecoy(best.k,'catch');HS.stun=CFG.stun;sendTo(id,{t:'stun',dur:CFG.stun});}}
 function hostAb(id,k){if(S.phase!=='hunt'||HS.stun>0||!(k>=1&&k<=3))return;if(k===2&&S.modNow==='swift'){sendTo(id,{t:'note',k:'noFrz'});return;}if(HS.cd[k]>0)return;HS.cd[k]=CFG.cd[k];const o=HS.pos[id];
  sendTo(id,{t:'abR',k,cd:CFG.cd[k]});
@@ -981,7 +982,7 @@ function clientRecv(m){switch(m.t){
  case 'welcome':S.me=m.id;toLobby();break;
  case 'lobby':S.players=m.players;S.oniPick=m.oniPick||'rand';S.diff=m.diff||'normal';S.mod=m.mod||'none';if(m.again){S.phase='lobby';toLobby();}else if(S.phase==='lobby')renderLobby();break;
  case 'start':onStart(m);break;
- case 'hunt':if(amOni())tip('o2','2：金縛りで、前にいる身代わりは消える（しゃがんだ相手には効かない）。1：千里眼で近くの本体が壁越しに見える。3：瞬歩で一気に距離をつめる','2 Hold Still destroys stand-ins in front of you. 1 Roll Call shows nearby bodies through walls. 3 Static Step closes the gap.');else tip('r3',K('C でしゃがむと机の下に入れる。F でライトを消すと見つかりにくい。走ると足音で居場所がバレる','「しゃがむ」で机の下に入れる。ライトを消すと見つかりにくい。走ると足音で居場所がバレる'),K('Crouch (C) to get under desks. Lights off (F) makes you harder to spot. Running gives you away.','Crouch to get under desks. Turn your light off to stay hidden. Running gives you away.'));S.phase='hunt';S.tl=m.dur;doorOpen=true;staffDoor.visible=false;$('#blind').classList.remove('on');banner(amOni()?TR('名前を集めに行け','Go collect their names'):TR('点呼が終わった…！','Roll call is over…!'),2.5);SND.cast();break;
+ case 'hunt':if(S.need&&!S.tut){const n=Object.keys(S.players).filter(k=>k!==S.oni).length;if(S.need<n)feed(TR(`${S.need}人捕まえたら鬼の勝ち。1人でも朝まで残れば生徒の勝ち`,`The Caller wins after ${S.need} catches. If anyone lasts till morning, students win`),'gold');}if(amOni())tip('o2','2：金縛りで、前にいる身代わりは消える（しゃがんだ相手には効かない）。1：千里眼で近くの本体が壁越しに見える。3：瞬歩で一気に距離をつめる','2 Hold Still destroys stand-ins in front of you. 1 Roll Call shows nearby bodies through walls. 3 Static Step closes the gap.');else tip('r3',K('C でしゃがむと机の下に入れる。F でライトを消すと見つかりにくい。走ると足音で居場所がバレる','「しゃがむ」で机の下に入れる。ライトを消すと見つかりにくい。走ると足音で居場所がバレる'),K('Crouch (C) to get under desks. Lights off (F) makes you harder to spot. Running gives you away.','Crouch to get under desks. Turn your light off to stay hidden. Running gives you away.'));S.phase='hunt';S.tl=m.dur;doorOpen=true;staffDoor.visible=false;$('#blind').classList.remove('on');banner(amOni()?TR('名前を集めに行け','Go collect their names'):TR('点呼が終わった…！','Roll call is over…!'),2.5);SND.cast();break;
  case 'snap':onSnap(m);break;
  case 'decoyR':if(m.ok){tip('r2',K('いまは身代わりを操作中。Tab か E で本体に戻れる。手を離した身代わりは、勝手に歩き回って鬼をひきつける','いまは身代わりを操作中。「切替」で本体に戻れる。手を離した身代わりは、勝手に歩き回って鬼をひきつける'),K('You are now controlling the stand-in. Tab or E returns to your body. A stand-in you let go wanders and draws the Caller.','You are controlling the stand-in. Tap Switch to return. A stand-in you let go wanders and draws the Caller.'));LC.ctl=m.did;LC.myDec.push(m.did);D.x=m.x;D.z=m.z;D.yaw=m.yaw;D.pitch=0;D.cr=0;D.fl=B.fl;S.ch=m.ch;SND.decoy();feed(TR('形代に名前を移した。いまは身代わりを操作中（切替で本体へ）','Your name moved into a stand-in. You control it now (switch to return)'),'cy');}else feed(TR('身代わりはもう出せない','No stand-ins left'),'red');hud();break;
  case 'fx':onFx(m);break;
@@ -1027,7 +1028,7 @@ function clientRecv(m){switch(m.t){
  }}
 const pn=id=>S.players[id]?S.players[id].name:'?';
 const pcol=id=>S.players[id]?COLORS[S.players[id].ci%COLORS.length]:'#aaa';
-function onStart(m){S.modNow=m.mod||'';if(m.chgMax)CFG.chgMax=m.chgMax;if(m.cast)CFG.cast=m.cast;setTimeout(applyModFx,0);if(MODS[S.modNow])setTimeout(()=>{banner(TR('今夜の怪異：','Tonight: ')+modName(S.modNow),3.2);feed(TR(MODS[S.modNow][2],MODS[S.modNow][3]),'gold');},3400);S.phase='hide';S.oni=m.oni;S.players=m.players;S.tl=m.hide;S.ch=m.ch;S.items=m.items;doorOpen=false;staffDoor.visible=true;
+function onStart(m){S.modNow=m.mod||'';S.need=m.need||0;if(m.chgMax)CFG.chgMax=m.chgMax;if(m.cast)CFG.cast=m.cast;setTimeout(applyModFx,0);if(MODS[S.modNow])setTimeout(()=>{banner(TR('今夜の怪異：','Tonight: ')+modName(S.modNow),3.2);feed(TR(MODS[S.modNow][2],MODS[S.modNow][3]),'gold');},3400);S.phase='hide';S.oni=m.oni;S.players=m.players;S.tl=m.hide;S.ch=m.ch;S.items=m.items;doorOpen=false;staffDoor.visible=true;
  LC.inLk=null;LOCKERS.forEach(L=>{L.t=0;L.open=0;});for(const k in ENT)dropEnt(k);DOLLS.forEach(d=>scene.remove(d.m));DOLLS.length=0;FP.children.forEach(m=>{m.visible=false;m.userData.t=99;});RVD.length=0;LC.rv=null;SCRAPS.forEach(s=>scene.remove(s.m));SCRAPS.length=0;LC.caught=null;marks.length=0;LC.ctl=null;LC.myDec=[];LC.frz=0;LC.stun=0;LC.stam=1;LC.cd={1:0,2:0,3:0};LC.spec=null;LC.dashT=0;
  const p=m.pos[S.me];if(p){B.x=p.x;B.z=p.z;B.yaw=0;B.pitch=0;B.cr=0;B.fl=amOni()?0:1;}
  showLayer(null);hudOn();syncItems();buildButtons();applyNV();
@@ -1086,7 +1087,7 @@ function hud(){const oni=amOni(),me=S.players[S.me],dead=me&&!me.alive;
  $('#timer').textContent=fmt(S.tl);
  $('#castPill').textContent=S.phase==='hunt'?TR(`放送まで ${Math.ceil(S.castIn)}`,`PA in ${Math.ceil(S.castIn)}`):TR('かくれる時間','Hiding time');
  const runners=Object.keys(S.players).filter(k=>k!==S.oni&&!S.players[k].left),al=runners.filter(k=>S.players[k].alive).length;
- $('#aliveP').textContent=TR(`のこり ${al}/${runners.length}人`,`${al}/${runners.length} left`);
+ const nd=S.need?Math.max(0,S.need-(runners.length-al)):0;$('#aliveP').textContent=S.need&&!S.tut&&S.need<runners.length?TR(`のこり${al}/${runners.length}人｜鬼の勝ちまで${nd}人`,`${al}/${runners.length} left · Caller needs ${nd}`):TR(`のこり ${al}/${runners.length}人`,`${al}/${runners.length} left`);
  $('#roleP').classList.toggle('oni',oni);$('#roleP').textContent=dead?TR('名前を呼ばれた（観戦中・クリックで切替）','Name called (spectating · click to switch)'):oni?TR('あなたは「オヨビさん」','You are THE CALLER'):TR('あなたは呼ばれた生徒','You were called');
  $('#ctlP').hidden=oni||dead;$('#ctlP').textContent=LC.ctl?TR('操作中：身代わり','Controlling: stand-in'):TR('操作中：本体','Controlling: your body');
  $('#decP').hidden=oni||dead;$('#pips').innerHTML=Array.from({length:CFG.chgMax},(_,i)=>`<i class="${i<S.ch?'on':''}"></i>`).join('');
@@ -1143,7 +1144,7 @@ function onEnd(m){cv.style.filter='';scene.fog.near=6;scene.fog.far=34;try{speec
  const iWin=(m.win==='oni')===(S.me===m.oni);
  $('#endSub').textContent=iWin?TR('あなたの勝ち','You win'):TR('あなたの負け','You lose');
  $('#endTitle').textContent=m.win==='oni'?TR('オヨビさんの勝ち','The Caller wins'):TR('朝が来た！','Morning came!');
- const why={time:TR('6時のチャイムが鳴った。朝が来た。','The 6 a.m. bell rang. Morning has come.'),all:TR('出席簿から、全員の名前が消えた。','Every name is gone from the roll.'),oniLeft:TR('オヨビさんがいなくなった。','The Caller left.')}[m.why]||'';
+ const why={time:TR('6時のチャイムが鳴った。朝が来た。','The 6 a.m. bell rang. Morning has come.'),all:TR('出席簿から、全員の名前が消えた。','Every name is gone from the roll.'),quota:TR(`出席簿から${(m.caught||[]).length}人の名前が消えた。もう朝は来ない。`,`${(m.caught||[]).length} names are gone from the roll. Morning will never come.`),oniLeft:TR('オヨビさんがいなくなった。','The Caller left.')}[m.why]||'';
  $('#endBody').innerHTML=`<div>${why}</div><div>${TR('鬼','Caller')}： <b style="color:${pcol(m.oni)}">${esc(pn(m.oni))}</b></div>`+
   `<div>${TR('朝まで隠れきった','Made it to morning')}： ${m.surv.length?m.surv.map(id=>`<b style="color:${pcol(id)}">${esc(pn(id))}</b>`).join('、'):'—'}</div>`+
   `<div>${TR('名前を呼ばれた順','Names called')}： ${m.caught.length?m.caught.map(id=>esc(pn(id))).join(' → '):'—'}</div>`+
@@ -1177,13 +1178,13 @@ const TITLES=[
  ['duck','🙇','すりぬけ名人','Duck Master','しゃがんで金縛りを3回かわす','Dodge Hold Still 3 times by crouching',r=>r.dodge>=3],
  ['locker','🚪','ロッカーの住人','Locker Dweller','ロッカーに5回隠れる','Hide in lockers 5 times',r=>r.lk>=5],
  ['mask','👹','白い面','The White Mask','鬼で1回勝つ','Win once as the Caller',r=>r.oniWin>=1],
- ['roll','📕','全員の名前','Every Name','鬼で全員をつかまえる','Catch everyone as the Caller',r=>r.sweep>=1],
+ ['roll','📕','全員の名前','Every Name','鬼で勝つ（必要な人数をつかまえる）','Win as the Caller by catching enough students',r=>r.sweep>=1],
  ['regular','🌙','夜の常連','Night Regular','10回遊ぶ','Play 10 games',r=>r.games>=10],
  ['survivor','🕯️','生き残りの達人','Born Survivor','朝まで5回隠れきる','Survive until morning 5 times',r=>r.surv>=5],
  ['hunter','🩸','出席簿の番人','Keeper of the Roll','鬼で合計20人つかまえる','Catch 20 students in total as the Caller',r=>r.caught>=20]];
 function recordGame(m){const me=S.me,isOni=me===m.oni,st=m.st||{};REC.games++;
  const iWin=(m.win==='oni')===isOni;if(iWin)REC.wins++;
- if(isOni){REC.oni++;if(m.win==='oni')REC.oniWin++;REC.caught+=m.caught.length;if(m.why==='all')REC.sweep++;}
+ if(isOni){REC.oni++;if(m.win==='oni')REC.oniWin++;REC.caught+=m.caught.length;if(m.why==='all'||m.why==='quota')REC.sweep++;}
  else{if(m.surv.includes(me))REC.surv++;REC.fool+=(st.fool&&st.fool[me])||0;REC.dodge+=(st.dodge&&st.dodge[me])||0;}
  const got=[];TITLES.forEach(t=>{if(!REC.titles[t[0]]&&t[6](REC)){REC.titles[t[0]]=Date.now();got.push(t);}});saveRec();return got;}
 function renderRecs(){const r=REC,pct=r.games?Math.round(r.wins/r.games*100):0;
@@ -1196,6 +1197,7 @@ function applyLang(){document.documentElement.lang=lang;document.querySelectorAl
  $('#rulesBody').innerHTML=TR(
  `<p class="small" style="margin:0 0 8px">夜見坂高校の怪談「0時の呼び出し」。校内放送で名前を呼ばれた生徒は、夜の校舎に閉じ込められる。白い面の鬼「オヨビさん」に名前を呼ばれず、朝6時のチャイムまで隠れきれば帰れる。</p>
   <p><b>生徒</b>：3分間（朝6時まで）隠れきる。<b>止まっているとき</b>に<b>形代</b>へ名前を移して、自分そっくりの<b>身代わり</b>を出せる（Q）。出すと視点が身代わりに移り、操作できる。<b>切替（Tab・E）</b>で本体と行き来。手を離した身代わりは勝手に歩き回る。身代わりは最初2体、校舎に落ちている<b>形代</b>を拾うと増える。</p>
+  <p><b>勝ち負け</b>：生徒が1人でも朝まで残れば生徒の勝ち。ただし鬼が<b>生徒の人数−1人</b>を捕まえた時点で鬼の勝ち（生徒が2人以下なら全員）。生徒5人なら、4人捕まえれば鬼の勝ち。捕まった人は戻れない。</p>
   <p><b>居場所がバレるとき</b>：40秒ごとの<b>校内放送</b>／<b>走る</b>／形代を拾う／身代わりを操作中、放っておいた本体の<b>くしゃみ</b>。机の下では<b>しゃがむ</b>と隠れやすい。ライトを消すと見つかりにくい。</p>
   <p><b>オヨビさん（鬼）</b>：足が速く、机を飛び越え、暗闇が見える。<b>千里眼</b>（近くの本体が壁越しに見える）、<b>金縛り</b>（0.6秒ためてから、前方8mの相手を1.5秒止める。身代わりは消える）、<b>瞬歩</b>（一瞬で前へ）。身代わりをつかむと少しのあいだ動けない。</p>
   <p><b>金縛りのルール</b>：①ためる間は鬼も動けず、キィィンという予兆の音が鳴る ②<b>しゃがんでいる相手には効かない</b> ③一度かかった人は10秒間かからない ④次に使えるまで30秒。</p>
@@ -1206,6 +1208,7 @@ function applyLang(){document.documentElement.lang=lang;document.querySelectorAl
   <p class="small dim">クレジット：人物の骨組みとモーション Quaternius「Universal Animation Library」(CC0)、鬼と生徒の3Dモデル Tripo AIで生成、机・椅子・テクスチャ Poly Haven (CC0)。効果音はすべて自作。</p>`,
  `<p class="small" style="margin:0 0 8px">A ghost story from Yomisaka High: at midnight the PA calls a few names, and those students are locked in the school. Hide from the masked Caller until the 6 a.m. bell, and you go home.</p>
   <p><b>Students</b>: hide for 3 minutes (until 6 a.m.). While <b>standing still</b> you can move your name into a paper doll and drop a <b>stand-in</b> of yourself (Q). You then control it. <b>Switch (Tab / E)</b> between your body and stand-ins. Stand-ins you let go of wander on their own. You start with 2; <b>paper dolls</b> found around the school give more.</p>
+  <p><b>Winning</b>: students win if anyone makes it to morning. But the Caller wins as soon as it catches <b>all students but one</b> (all of them if there are 2 or fewer). With 5 students, 4 catches wins it for the Caller. Caught students stay out.</p>
   <p><b>You are revealed by</b>: the <b>PA call</b> every 40 s, <b>running</b>, picking up paper dolls, and your idle body <b>sneezing</b> while you control a stand-in. <b>Crouch</b> under desks to hide. Lights off = harder to spot.</p>
   <p><b>The Caller</b> is fast, vaults desks and sees in the dark. Powers: <b>Roll Call</b> (nearby bodies through walls), <b>Hold Still</b> (after a 0.6 s charge, freezes anyone ahead within 8 m for 1.5 s and destroys stand-ins), <b>Static Step</b> (a quick blink forward). Grabbing a stand-in stuns it briefly.</p>
   <p><b>Hold Still rules</b>: (1) the demon can't move while charging and a shrill ring warns everyone nearby (2) <b>it doesn't work on crouching players</b> (3) once frozen, you're immune for 10 s (4) 30 s cooldown.</p>
