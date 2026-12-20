@@ -112,6 +112,9 @@ input[type=range]{width:100%;padding:0;accent-color:#7fe3ff}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .recstats{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px;margin:6px 0 12px}.recstats div{display:flex;flex-direction:column;align-items:flex-start;padding:6px 10px;border-radius:10px;background:rgba(255,255,255,.05)}.recstats b{font-size:18px}.newtitle{margin-top:10px;padding:8px 12px;border-radius:10px;background:rgba(255,200,90,.14);color:#ffd27a;font-weight:700;animation:nt 1.2s ease-out}@keyframes nt{0%{transform:scale(.7);opacity:0}60%{transform:scale(1.06);opacity:1}100%{transform:scale(1)}}
+#specBar{position:fixed;pointer-events:auto;left:50%;bottom:22px;transform:translateX(-50%);z-index:13;display:flex;align-items:center;gap:10px;background:rgba(6,10,20,.82);border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:6px 8px}
+#specBar[hidden]{display:none}body.specm #keys,body.specm #clickHint,body.specm #joy,body.specm #tb,body.specm #tip{display:none!important}#specBar button{width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;font-size:16px;cursor:pointer}
+#spName{min-width:150px;text-align:center;font-size:14px;line-height:1.3}#spName small{display:block;font-size:11px;opacity:.7}#spName.oni b{color:#ff8a8a}
 #tutP{position:fixed;left:50%;top:58px;transform:translateX(-50%);width:min(520px,calc(100vw - 24px));z-index:12;pointer-events:none;background:rgba(6,10,20,.9);border:1px solid #ffd27a;border-radius:14px;padding:10px 14px;box-shadow:0 8px 30px rgba(0,0,0,.5)}
 #tutP .tutH{display:flex;gap:10px;align-items:baseline}#tutN{font-size:12px;color:#ffd27a}#tutT{font-size:16px}#tutD{font-size:14px;line-height:1.55;margin-top:4px;opacity:.92}
 #tutOk{position:absolute;right:12px;top:8px;font-size:26px;color:#7dff9a;opacity:0;transition:opacity .2s}#tutP.done #tutOk{opacity:1}
@@ -206,7 +209,8 @@ input[type=range]{width:100%;padding:0;accent-color:#7fe3ff}
  <div id="abil"></div>
  <div id="cross"></div>
  <div id="banner" class="off"></div>
- <div id="tutP" hidden><div class="tutH"><span id="tutN"></span><b id="tutT"></b></div><div id="tutD"></div><div id="tutOk">✓</div></div>
+ <div id="specBar" hidden><button id="spPrev" aria-label="prev">◀</button><div id="spName"></div><button id="spNext" aria-label="next">▶</button></div>
+<div id="tutP" hidden><div class="tutH"><span id="tutN"></span><b id="tutT"></b></div><div id="tutD"></div><div id="tutOk">✓</div></div>
 <div class="layer" id="tutEnd" style="z-index:32"><div class="card" style="width:min(460px,100%);text-align:center">
   <h2 style="font-family:'Klee One',serif;font-size:30px" data-t="練習おわり|Practice complete">練習おわり</h2>
   <p class="dim" id="tutEndT"></p>
@@ -1063,8 +1067,9 @@ function onFx(m){if(m.k==='decoy'&&m.o===S.me){spawnPuff(m.x,m.z,0x9fe8ff);}
  if(m.k==='dash')SND.dash();}
 
 /* ---------- spectating ---------- */
-function startSpec(){const c=Object.keys(ENT).filter(k=>k.startsWith('b:'));LC.spec=c.length?pick(c):null;if(grain)grain.uniforms.g.value=.7;}
-function nextSpec(){const c=Object.keys(ENT).filter(k=>k.startsWith('b:'));if(!c.length)return;const i=c.indexOf(LC.spec);LC.spec=c[(i+1)%c.length];}
+function startSpec(){const c=Object.keys(ENT).filter(k=>k.startsWith('b:'));LC.spec=c.length?pick(c):null;LC.spc=null;specUI();if(grain)grain.uniforms.g.value=.7;}
+function nextSpec(d){const c=Object.keys(ENT).filter(k=>k.startsWith('b:'));if(!c.length)return;const i=Math.max(0,c.indexOf(LC.spec));LC.spec=c[(i+(d||1)+c.length)%c.length];specUI();}
+function specUI(){const id=LC.spec?LC.spec.slice(2):null,p=id&&S.players[id];if(!p){$('#spName').textContent='';return;}const o=id===S.oni;$('#spName').className=o?'oni':'';const h=`<small>${TR('観戦中','Watching')}${ENT[LC.spec]&&ENT[LC.spec].inLk?TR('・ロッカーの中',' · in a locker'):''}</small><b>${esc(p.name)}</b> ${o?TR('（鬼）','(Caller)'):TR('（生徒）','(student)')}`;if(LC.spH!==h){LC.spH=h;$('#spName').innerHTML=h;}}
 
 /* ================= UI ================= */
 function showLayer(id){['title','lobby','end'].forEach(k=>$('#'+k).classList.toggle('on',k===id));}
@@ -1087,8 +1092,8 @@ function hud(){const oni=amOni(),me=S.players[S.me],dead=me&&!me.alive;
  $('#timer').textContent=fmt(S.tl);
  $('#castPill').textContent=S.phase==='hunt'?TR(`放送まで ${Math.ceil(S.castIn)}`,`PA in ${Math.ceil(S.castIn)}`):TR('かくれる時間','Hiding time');
  const runners=Object.keys(S.players).filter(k=>k!==S.oni&&!S.players[k].left),al=runners.filter(k=>S.players[k].alive).length;
- const nd=S.need?Math.max(0,S.need-(runners.length-al)):0;$('#aliveP').textContent=S.need&&!S.tut&&S.need<runners.length?(nd>0?TR(`のこり${al}/${runners.length}人｜鬼の勝ちまで${nd}人`,`${al}/${runners.length} left · Caller needs ${nd}`):TR(`のこり${al}/${runners.length}人｜鬼の勝ち条件達成`,`${al}/${runners.length} left · Caller has enough`)):TR(`のこり ${al}/${runners.length}人`,`${al}/${runners.length} left`);
- $('#roleP').classList.toggle('oni',oni);$('#roleP').textContent=dead?TR('名前を呼ばれた（観戦中・クリックで切替）','Name called (spectating · click to switch)'):oni?TR('あなたは「オヨビさん」','You are THE CALLER'):TR('あなたは呼ばれた生徒','You were called');
+ const nd=S.need?Math.max(0,S.need-(runners.length-al)):0;$('#aliveP').textContent=S.need&&!S.tut&&S.need<runners.length?(innerWidth<=640?(nd>0?TR(`のこり${al}/${runners.length}｜鬼あと${nd}`,`${al}/${runners.length} · Caller ${nd}`):TR(`のこり${al}/${runners.length}｜鬼達成`,`${al}/${runners.length} · Caller ✓`)):nd>0?TR(`のこり${al}/${runners.length}人｜鬼の勝ちまで${nd}人`,`${al}/${runners.length} left · Caller needs ${nd}`):TR(`のこり${al}/${runners.length}人｜鬼の勝ち条件達成`,`${al}/${runners.length} left · Caller has enough`)):TR(`のこり ${al}/${runners.length}人`,`${al}/${runners.length} left`);
+ $('#roleP').classList.toggle('oni',oni);{const sp=dead&&(S.phase==='hide'||S.phase==='hunt');$('#specBar').hidden=!sp;document.body.classList.toggle('specm',sp);if(sp)specUI();}$('#roleP').textContent=dead?TR('名前を呼ばれた（観戦中）','Name called (spectating)'):oni?TR('あなたは「オヨビさん」','You are THE CALLER'):TR('あなたは呼ばれた生徒','You were called');
  $('#ctlP').hidden=oni||dead;$('#ctlP').textContent=LC.ctl?TR('操作中：身代わり','Controlling: stand-in'):TR('操作中：本体','Controlling: your body');
  $('#decP').hidden=oni||dead;$('#pips').innerHTML=Array.from({length:CFG.chgMax},(_,i)=>`<i class="${i<S.ch?'on':''}"></i>`).join('');
  $('#stamP').hidden=dead;
@@ -1282,7 +1287,7 @@ function tutFinish(won){$('#tutP').hidden=true;showLayer('x');if(TBC)TBC.visible
  $('#tutEndT').textContent=won?TR('朝まで逃げきった！ これで遊び方はばっちり。本番では5人の仲間と、ほかの鬼の力（金縛り・瞬歩・千里眼）にも気をつけよう。','You made it to dawn! You know the basics now. In a real round, watch out for the Caller\'s powers: Hold Still, Static Step and Roll Call.'):TR('捕まってしまった…でも大丈夫。しゃがみ歩きとロッカー、身代わりを使って、鬼の目をのがれよう。','You were caught… but crouch-walk, hide in lockers and use stand-ins to slip past the Caller.');
  setTimeout(()=>$('#tutEnd').classList.add('on'),900);}
 function startSolo(){initAudio();err('');const name=myName();S.host=true;S.solo=true;S.code='SOLO';S.me='H';S.players={H:{name,ci:0,alive:true}};S.oniPick='rand';toLobby();for(let i=0;i<5;i++)addBot();}
-document.body.appendChild($('#tutEnd'));$('#solo').onclick=startSolo;$('#tutBtn').onclick=startTutorial;$('#tutHome').onclick=()=>{location.href=location.pathname;};$('#tutGo').onclick=()=>{location.href=location.pathname+'?go=solo';};$('#recBtn').onclick=()=>{renderRecs();$('#recs').classList.add('on');};$('#recClose').onclick=()=>$('#recs').classList.remove('on');$('#shareBtn').onclick=doShare;$('#qmBtn').onclick=quickMatch;$('#mkRoom').onclick=createRoom;$('#joinRoom').onclick=joinRoom;$('#code').addEventListener('keydown',e=>{if(e.key==='Enter')joinRoom();});
+document.body.appendChild($('#tutEnd'));$('#spPrev').onclick=e=>{e.stopPropagation();nextSpec(-1);};$('#spNext').onclick=e=>{e.stopPropagation();nextSpec(1);};$('#solo').onclick=startSolo;$('#tutBtn').onclick=startTutorial;$('#tutHome').onclick=()=>{location.href=location.pathname;};$('#tutGo').onclick=()=>{location.href=location.pathname+'?go=solo';};$('#recBtn').onclick=()=>{renderRecs();$('#recs').classList.add('on');};$('#recClose').onclick=()=>$('#recs').classList.remove('on');$('#shareBtn').onclick=doShare;$('#qmBtn').onclick=quickMatch;$('#mkRoom').onclick=createRoom;$('#joinRoom').onclick=joinRoom;$('#code').addEventListener('keydown',e=>{if(e.key==='Enter')joinRoom();});
 $('#addBot').onclick=addBot;$('#rmBot').onclick=rmBot;$('#startBtn').onclick=()=>send({t:'start'});$('#again').onclick=()=>send({t:'again'});
 document.querySelectorAll('[data-oni]').forEach(b=>b.onclick=()=>send({t:'oniPick',v:b.dataset.oni}));
 $('#leave').onclick=()=>{try{peer&&peer.destroy();}catch(e){}location.href=location.pathname+(PSRV?'?ps='+PSRV:'');};
@@ -1352,7 +1357,8 @@ function frame(now){HANDS.visible=false;const dt=Math.min(.05,(now-last)/1000);l
   cam.rotation.set(C.pitch+angD(tp,C.pitch)*f+(C.t>.9?(C.t-.9)*.5:0),C.yaw+angD(ty,C.yaw)*f,(C.t>.9?(C.t-.9)*.35:0));
   $('#vign').style.opacity=Math.min(1,.6+C.t*.4).toFixed(2);fadeEl().style.opacity=clamp((C.t-1.35)/.4,0,1);torch.intensity=0;if(C.t+dt>=1.9){fadeEl().style.opacity=0;startSpec();}
  }else if(playing&&!meAlive){// spectating
-  const e=ENT[LC.spec];if(!e)startSpec();if(e){const bx=e.x+Math.sin(e.yaw)*2.2,bz=e.z+Math.cos(e.yaw)*2.2;const p={x:bx,z:bz};solve(p,.2,'oni');cam.position.set(p.x,2.1,p.z);cam.lookAt(e.x,1.2,e.z);}
+  const e=ENT[LC.spec];if(!e)startSpec();if(e&&e.inLk){let L=LOCKERS[0],bd=1e9;for(const q of LOCKERS){const d=Math.hypot(q.x-e.x,q.z-e.z);if(d<bd){bd=d;L=q;}}const p={x:L.x+L.fx*1.9,z:L.z+L.fz*1.9};solve(p,.2,'oni');if(!LC.spc||Math.hypot(LC.spc.x-p.x,LC.spc.z-p.z)>6)LC.spc={x:p.x,z:p.z};const k=1-Math.exp(-dt*5);LC.spc.x+=(p.x-LC.spc.x)*k;LC.spc.z+=(p.z-LC.spc.z)*k;cam.position.set(LC.spc.x,1.7,LC.spc.z);cam.lookAt(L.x,1.15,L.z);}
+  else if(e){let dd=2.2;for(const d of [2.2,1.6,1.1,.7]){dd=d;if(los(e.x,e.z,e.x+Math.sin(e.yaw)*d,e.z+Math.cos(e.yaw)*d))break;}const bx=e.x+Math.sin(e.yaw)*dd,bz=e.z+Math.cos(e.yaw)*dd;const p={x:bx,z:bz};solve(p,.2,'oni');if(!LC.spc||Math.hypot(LC.spc.x-p.x,LC.spc.z-p.z)>6)LC.spc={x:p.x,z:p.z};const k=1-Math.exp(-dt*5);LC.spc.x+=(p.x-LC.spc.x)*k;LC.spc.z+=(p.z-LC.spc.z)*k;cam.position.set(LC.spc.x,2.1,LC.spc.z);cam.lookAt(e.x,1.2,e.z);}
   torch.intensity=.6;$('#vign').style.opacity=0;
  }else if(LC.camFn){LC.camFn();torch.intensity=1.25;}else{// title / lobby / end: drift down the corridor
   const u=tt*.05;cam.position.set(Math.sin(u*1.3)*.4,1.5,-1-((u*2)%30));cam.rotation.set(-.03,Math.sin(u)*.3,0);torch.intensity=1.25;$('#vign').style.opacity=0;}
