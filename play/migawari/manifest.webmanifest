@@ -1,0 +1,20 @@
+{
+  "name": "MIDNIGHT ROLL CALL｜0時の呼び出し",
+  "short_name": "ROLL CALL",
+  "description": "深夜0時、校内放送があなたの名前を呼ぶ。身代わりを置いて、朝まで隠れきる1〜8人のかくれんぼホラー。",
+  "lang": "ja",
+  "id": "/play/migawari/",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#05080f",
+  "theme_color": "#05080f",
+  "categories": ["games"],
+  "icons": [
+    { "src": "a/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "a/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "a/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
