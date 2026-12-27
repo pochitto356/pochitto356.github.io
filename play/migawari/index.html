@@ -79,7 +79,7 @@ body.nopost #game::after{content:'';position:fixed;inset:0;pointer-events:none;b
 /* ---------- title ---------- */
 #title{justify-content:flex-end;padding:58px clamp(20px,5vw,80px) 20px}
 #logo{position:absolute;left:clamp(24px,6vw,110px);bottom:clamp(28px,9vh,90px);max-width:calc(100vw - 480px - clamp(20px,5vw,80px) - clamp(24px,6vw,110px) - 30px);pointer-events:none;text-shadow:0 2px 26px rgba(0,0,0,.9)}
-#logo h1{font-family:"Roll Logo","Zen Kaku Gothic New",sans-serif;font-weight:900;line-height:1;font-size:clamp(44px,7.4vw,104px)}
+#logo h1{font-family:"Roll Logo","Zen Kaku Gothic New",sans-serif;font-weight:900;line-height:1;font-size:clamp(38px,min(7.4vw,calc((100vw - 504px - clamp(20px,5vw,80px) - clamp(24px,6vw,110px))/5.42)),104px)}
 #logo h1 span{display:block;font-size:.3em;letter-spacing:.42em;color:var(--red);margin:0 0 .25em .06em}
 /* the big letters are cut by scan lines, as in the logo */
 #logo h1 b{display:block;width:max-content;font-weight:900;white-space:nowrap;letter-spacing:-.005em;text-shadow:none;color:transparent;background:repeating-linear-gradient(180deg,#eef0f7 0 .078em,rgba(238,240,247,.1) .078em .105em);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 0 .16em rgba(255,74,61,.45)) drop-shadow(0 .03em .2em rgba(0,0,0,.8))}
@@ -204,10 +204,18 @@ body.specm #keys,body.specm #clickHint,body.specm #joy,body.specm #tb,body.specm
 /* ---------- small and narrow screens ---------- */
 @media (max-width:900px){#logo .lead{display:none}}
 @media (max-height:640px){#tip{bottom:76px}#clickHint{top:40%}}
-@media (max-width:760px){
+@media (max-height:630px) and (min-width:761px){
+ #title{padding-top:50px;padding-bottom:12px}#title .sheet{padding-top:14px;padding-bottom:10px}
+ #title .mi{padding:6px 12px 6px 14px}#title .mi b{font-size:17px}#title .mi em{top:3px}
+ #title .meRow{padding:7px 0 7px}#title .links{padding-top:6px}#title #caution{padding-top:2px}
+}
+/* big screens and 1080p streams: everything a step larger */
+@media (min-width:1700px) and (min-height:860px){.sheet{zoom:1.18}#hud,.topbar,.actB{zoom:1.18}#logo h1{font-size:132px}#logo .jp{font-size:36px}#logo .lead{font-size:18px}}
+@media (min-width:2300px) and (min-height:1150px){.sheet{zoom:1.5}#hud,.topbar,.actB{zoom:1.5}#logo h1{font-size:168px}#logo .jp{font-size:46px}#logo .lead{font-size:22px}}
+@media (max-width:760px),(max-width:1100px) and (orientation:portrait){
  #title,#lobby,#end{align-items:flex-end;justify-content:center;padding:0}
  .sheet{padding:16px 18px calc(12px + var(--sb)) 34px}
- #title .sheet,#lobby .sheet,#end .sheet{width:100%;border-radius:4px 4px 0 0;max-height:66%}
+ #title .sheet,#lobby .sheet,#end .sheet{width:min(680px,100%);border-radius:4px 4px 0 0;max-height:66%}
  #lobby .sheet,#end .sheet{max-height:82%}
  #logo{left:22px;top:calc(54px + var(--st));bottom:auto;max-width:none}
  #logo h1{font-size:clamp(42px,13.4vw,70px)}#logo .jp{font-size:20px;margin-top:.35em}
@@ -360,7 +368,7 @@ body.specm #keys,body.specm #clickHint,body.specm #joy,body.specm #tb,body.specm
 /* If something the game needs is missing, say what happened instead of showing a dead screen. */
 window.bootFail=(ja,en,ja2,en2)=>{const l=(navigator.language||'').toLowerCase().startsWith('ja');document.getElementById('bootT').textContent=l?ja:en;document.getElementById('bootD').textContent=l?ja2:en2;document.getElementById('boot').classList.add('on');};
 </script>
-<script src="lib/three-r128.js"></script>
+<script src="lib/three-r128.js?v=2"></script>
 <script src="lib/peerjs-1.5.5.js"></script>
 <script>
 if(!window.THREE)bootFail('ゲームを読み込めませんでした','The game could not load','通信が途切れたようです。電波のよい所で、もう一度読み込んでください。','The connection seems to have dropped. Check your network and reload.');
@@ -390,24 +398,37 @@ let loaded=false;
 /* ================= renderer ================= */
 let renderer;try{renderer=new THREE.WebGLRenderer({antialias:isTouch,powerPreference:'high-performance'});}catch(e){bootFail('3D表示が使えません','3D graphics are not available','このブラウザではWebGLが動いていません。ブラウザを最新版にするか、別のブラウザ（Chrome・Safari・Edge・Firefox）で開いてください。','WebGL is not running in this browser. Update it, or open the game in Chrome, Safari, Edge or Firefox.');throw e;}
 // 'auto' follows the frame rate (see pace()); High and Fast pin the resolution
-let prK=isTouch?.8:1,postOff=false;
+let prK=isTouch?.8:1,postOff=false,postAA=true;
 const prFor=()=>SET.q==='low'?Math.min(devicePixelRatio,1)*.85:Math.min(devicePixelRatio,isTouch?1.6:1.75)*(SET.q==='auto'?prK:1);
 // phones draw straight to the screen, so the film-like tone curve lives in the materials there
 THREE.ShaderChunk.tonemapping_pars_fragment=THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }','vec3 CustomToneMapping( vec3 x ) { x *= 1.35 * toneMappingExposure; return clamp( ( x * ( 2.51 * x + .03 ) ) / ( x * ( 2.43 * x + .59 ) + .14 ), 0., 1. ); }');
+// a light that does not reach a pixel costs nothing there (same picture, a third less work)
+THREE.ShaderChunk.lights_fragment_begin=THREE.ShaderChunk.lights_fragment_begin.split('RE_Direct( directLight, geometry, material, reflectedLight );').join('if ( directLight.visible && dot( geometry.normal, directLight.direction ) > 0.0 ) RE_Direct( directLight, geometry, material, reflectedLight );');
 renderer.setPixelRatio(prFor());
 $('#game').appendChild(renderer.domElement);
 const cv=renderer.domElement;cv.setAttribute('aria-label','MIDNIGHT ROLL CALL');
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x04060c);scene.fog=new THREE.Fog(0x04060c,6,34);
 const cam=new THREE.PerspectiveCamera(72,1,0.05,160);cam.rotation.order='YXZ';scene.add(cam);
 let composer=null,grain=null;
-function resize(){renderer.setPixelRatio(prFor());renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();if(composer){composer.setPixelRatio(renderer.getPixelRatio());composer.setSize(innerWidth,innerHeight);}}
+function resize(){renderer.setPixelRatio(prFor());renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();if(composer)composer.fit();}
 addEventListener('resize',resize);resize();
-function initPost(){if(composer)return;try{composer=renderer.capabilities.isWebGL2?new THREE.EffectComposer(renderer,new THREE.WebGLMultisampleRenderTarget(innerWidth,innerHeight,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat})):new THREE.EffectComposer(renderer);composer.addPass(new THREE.RenderPass(scene,cam));
- composer.addPass(new THREE.UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.5,.45,.9));
- grain=new THREE.ShaderPass({uniforms:{tDiffuse:{value:null},t:{value:0},nv:{value:0},g:{value:0}},
-  vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:'uniform sampler2D tDiffuse;uniform float t;uniform float nv;uniform float g;varying vec2 vUv;float r(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233))+t)*43758.5453);}vec3 aces(vec3 x){x*=1.35;return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}void main(){vec4 c=texture2D(tDiffuse,vUv);c.rgb=aces(c.rgb);float l=dot(c.rgb,vec3(.3,.59,.11));c.rgb=mix(c.rgb,vec3(l)*vec3(1.25,.55,.5)*1.5+vec3(.03,0.,0.),nv*(1.-clamp((c.b-c.r-.08)*4.,0.,1.)));c.rgb=mix(c.rgb,vec3(l)*vec3(.8,.9,1.2),g);float v=smoothstep(.95,.25,length(vUv-.5));c.rgb*=mix(.3,1.,v);c.rgb+=(r(vUv*913.)-.5)*.06;gl_FragColor=c;}'});
- composer.addPass(grain);resize();}catch(e){composer=null;grain=null;}}
+// the film pass: the scene (multisampled, or smoothed by FXAA on slower machines), its glow, tone curve, night sight, vignette and grain, in one draw to the screen
+function initPost(){if(composer)return;try{const F={minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat},aa=renderer.capabilities.isWebGL2?new THREE.WebGLMultisampleRenderTarget(4,4,F):null,flat=new THREE.WebGLRenderTarget(4,4,F),bloom=new THREE.UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.5,.45,.9);bloom.separate=true;
+ grain=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{tDiffuse:{value:null},glow:{value:null},px:{value:new THREE.Vector2()},fx:{value:0},t:{value:0},nv:{value:0},g:{value:0}},
+  vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader:`uniform sampler2D tDiffuse,glow;uniform vec2 px;uniform float fx,t,nv,g;varying vec2 vUv;
+float h(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+vec3 S(vec2 u){return texture2D(tDiffuse,u).rgb;}float L(vec3 c){return sqrt(dot(c,vec3(.3,.59,.11)));}
+vec3 smoothed(){float a=L(S(vUv+vec2(-px.x,px.y))),b=L(S(vUv+px)),c=L(S(vUv-px)),d=L(S(vUv+vec2(px.x,-px.y)));vec3 M=S(vUv);float m=L(M),lo=min(m,min(min(a,b),min(c,d))),hi=max(m,max(max(a,b),max(c,d)));
+ if(hi-lo<max(.03,hi*.1))return M;vec2 r=vec2((a+b)-(c+d),(a+c)-(b+d));r=clamp(r/(min(abs(r.x),abs(r.y))+max((a+b+c+d)*.03125,.0078)),-8.,8.)*px;
+ vec3 A=.5*(S(vUv-r/6.)+S(vUv+r/6.)),B=A*.5+.25*(S(vUv-r*.5)+S(vUv+r*.5));float l=L(B);return l<lo||l>hi?A:B;}
+vec3 aces(vec3 x){x*=1.35;return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
+void main(){vec3 c=fx>.5?smoothed():S(vUv);c=aces(min(c+texture2D(glow,vUv).rgb,1.));float l=dot(c,vec3(.3,.59,.11));c=mix(c,vec3(l)*vec3(1.25,.55,.5)*1.5+vec3(.03,0.,0.),nv*(1.-clamp((c.b-c.r-.08)*4.,0.,1.)));c=mix(c,vec3(l)*vec3(.8,.9,1.2),g);
+ c*=mix(.3,1.,smoothstep(.95,.25,length(vUv-.5)));c+=(h(gl_FragCoord.xy+t)-.5)*.06;gl_FragColor=vec4(c,1.);}`});
+ const quad=new THREE.FullScreenQuad(grain),U=grain.uniforms,cur=()=>postAA&&aa||flat;
+ composer={fit(){const w=Math.max(4,Math.floor(innerWidth*renderer.getPixelRatio())),h=Math.max(4,Math.floor(innerHeight*renderer.getPixelRatio()));cur().setSize(w,h);const o=cur()===flat?aa:flat;if(o)o.setSize(4,4);bloom.setSize(w,h);U.px.value.set(1/w,1/h);U.fx.value=cur()===flat?1:0;},
+  render(){const rt=cur();U.t.value=Math.random()*999;renderer.setRenderTarget(rt);renderer.render(scene,cam);bloom.render(renderer,null,rt,0,false);U.tDiffuse.value=rt.texture;U.glow.value=bloom.renderTargetsHorizontal[0].texture;renderer.setRenderTarget(null);quad.render(renderer);}};
+ resize();}catch(e){composer=null;grain=null;}}
 if(!isTouch||SET.q==='high')initPost();
 const usePost=()=>!!composer&&!postOff&&SET.q!=='low'&&(!isTouch||SET.q==='high');
 function tex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.anisotropy=4;return t;}
@@ -1604,7 +1625,7 @@ $('#gearBtn').onclick=()=>$('#settings').classList.contains('on')?closeSettings(
 $('#quitBtn').onclick=e=>{const q=e.currentTarget;if(!q.dataset.armed){q.dataset.armed='1';q.textContent=S.host&&Object.keys(conns).length?TR('全員の試合が終わります。もう一度押すと終了','This ends it for everyone. Press again'):TR('もう一度押すと終了','Press again to quit');return;}closeSettings();toTitle();};
 $('#vol').oninput=e=>{SET.vol=e.target.value/100;if(master)master.gain.value=SET.vol;saveSet();syncSet();};
 $('#sens').oninput=e=>{SET.sens=e.target.value/100;saveSet();syncSet();};
-document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{SET.q=b.dataset.q;prK=isTouch?.8:1;postOff=false;PACE.a=[];PACE.ups=0;if(SET.q==='high')initPost();saveSet();resize();applyNV();syncSet();});
+document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{SET.q=b.dataset.q;prK=isTouch?.8:1;postOff=false;postAA=true;Object.assign(PACE,PACE0,{a:[]});if(SET.q==='high')initPost();saveSet();resize();applyNV();syncSet();});
 $('#tipReset').onclick=()=>{TIPS={};try{localStorage.removeItem('migawari-tips');}catch(e){}$('#tipReset').textContent=TR('次の試合から出します','Tips return next match');setTimeout(applyLang,1800);};
 // full screen, where the browser allows it
 {const d=document,el=d.documentElement,rq=el.requestFullscreen||el.webkitRequestFullscreen,ex=d.exitFullscreen||d.webkitExitFullscreen;if(rq&&(d.fullscreenEnabled||d.webkitFullscreenEnabled)){$('#fsBtn').hidden=false;$('#fsBtn').onclick=()=>{try{const p=(d.fullscreenElement||d.webkitFullscreenElement)?ex.call(d):rq.call(el,{navigationUI:'hide'});if(p&&p.catch)p.catch(()=>{});}catch(e){}};}}
@@ -1618,11 +1639,16 @@ const walled=(ax,az,bx,bz)=>{for(const b of WALLS)if(segHit(ax,az,bx,bz,b))retur
 function cullTick(){cam.updateMatrixWorld();_fr.setFromProjectionMatrix(_pm.multiplyMatrices(cam.projectionMatrix,_pm.copy(cam.matrixWorld).invert()));}
 function culled(e){const cx=cam.position.x,cz=cam.position.z,dx=e.x-cx,dz=e.z-cz,d=Math.hypot(dx,dz);if(d<2.2)return false;_sp.center.set(e.x,1.1,e.z);if(!_fr.intersectsSphere(_sp))return true;
  e.occT=(e.occT||0)-1;if(e.occT<=0){e.occT=4;const nx=-dz/d*.6,nz=dx/d*.6;e.occ=walled(cx,cz,e.x,e.z)&&walled(cx,cz,e.x+nx,e.z+nz)&&walled(cx,cz,e.x-nx,e.z-nz);}return e.occ;}
-// 'Auto' graphics: lower the resolution when frames run late, raise it again when there is room
-const PACE={n:0,a:[],ups:0,cool:0};
-function pace(ms){if(SET.q!=='auto'||document.hidden||ms>400)return;PACE.a.push(ms);if(PACE.a.length<75)return;const m=PACE.a.sort((x,y)=>x-y)[45];PACE.a=[];if(PACE.cool>0){PACE.cool--;return;}
- if(m>22.5&&(prK>.5||(composer&&!postOff))){if(prK>.5)prK=Math.max(.5,prK*(m>34?.72:.85));else{postOff=true;applyNV();}resize();PACE.cool=1;}
- else if(m<17.6&&prK<1&&PACE.ups<4){prK=Math.min(1,prK*1.12);PACE.ups++;resize();PACE.cool=2;}}
+// 'Auto' graphics: when frames run late, drop multisampling first, then resolution, then the film pass; raise the resolution again when there is room.
+// If two steps in a row change nothing, the screen itself is capped (a battery saver, for example), so they are undone
+const PACE0={cool:1,ups:0,up:0,was:0,flat:0,hold:0,sum:0,undo:null},PACE=Object.assign({a:[]},PACE0);
+function pace(ms){if(SET.q!=='auto'||document.hidden||ms>400)return;const P=PACE;P.a.push(ms);P.sum+=ms;if(P.a.length<70&&(P.sum<1600||P.a.length<12))return;
+ const k=Math.floor(P.a.length*.92),m=P.a.sort((x,y)=>x-y).slice(0,k).reduce((x,y)=>x+y,0)/k;P.a=[];P.sum=0;
+ if(P.cool>0){P.cool--;return;}if(P.hold>0){P.hold--;return;}
+ const now={prK,postOff,postAA},go=(o,c)=>{({prK,postOff,postAA}=o);applyNV();resize();P.cool=c;};
+ if(P.undo){if(m>P.was*.94){if(++P.flat>=2){const u=P.undo;P.undo=null;P.flat=0;P.hold=200;go(u,1);return;}}else{P.undo=null;P.flat=0;}}
+ if(m>(prK>.74?18:25)){const aa=usePost()&&postAA,n=aa&&m>45?{postAA:false,prK:prK*.75}:aa?{postAA:false}:prK>.5?{prK:Math.max(.5,prK*(m>34?.75:.88))}:usePost()?{postOff:true}:null;if(P.up){P.ups=9;P.up=0;}if(n){P.undo=P.undo||now;P.was=m;go(Object.assign({},now,n),1);}}
+ else if(m<17.2&&prK<1&&P.ups<3){P.ups++;P.up=1;P.undo=null;P.flat=0;go(Object.assign({},now,{prK:Math.min(1,prK*1.1)}),2);}else P.up=0;}
 
 // title, lobby and results: the corridor at midnight. The light fails now and then, and each time the Caller stands closer
 const TS={t:0,next:5,z:-19,dawn:0,dark:0,on:0,fit:0,ox:0,oy:0};
@@ -1728,7 +1754,7 @@ function frame(now){HANDS.visible=false;const dt=Math.min(.05,(now-last)/1000);i
  setListener(cam.position.x,cam.position.y,cam.position.z,cam.rotation.y,cam.rotation.x);
  hudT-=dt;if(hudT<=0&&playing){hudT=.25;hud();}
  if(window.__camHook)window.__camHook(dt);
- if(usePost()){grain.uniforms.t.value=tt%10;composer.render();}else renderer.render(scene,cam);
+ if(usePost())composer.render();else renderer.render(scene,cam);
  tipT-=dt;if(tipT<=0){if(tipQ.length&&(playing)){$('#tip').textContent=tipQ.shift();$('#tip').classList.remove('off');tipT=7.5;}else $('#tip').classList.add('off');}
  if(!SHOT)requestAnimationFrame(frame);}
 // own decoys: remember ids and owners for switching
@@ -1743,7 +1769,7 @@ function autoTick(d){if(S.solo||!/^QM/.test(S.code||''))return;const hum=Object.
  if(S.phase==='end'){HS.endT=(HS.endT||0)+d;if(HS.endT>25&&hum>1){HS.endT=0;hostLobby();}return;}HS.endT=0;if(S.phase!=='lobby')return;
  if(hum<2){if(HS.auto){HS.auto=0;bcast(lobbyMsg());}return;}const was=Math.ceil(HS.auto||0);HS.auto=HS.auto?HS.auto-d:30;if(HS.auto<=0){HS.auto=0;while(Object.keys(S.players).length<5)addBot();hostStart();return;}if(Math.ceil(HS.auto)!==was&&(Math.ceil(HS.auto)%5===0||HS.auto<5||!was))bcast(lobbyMsg());else if(Math.ceil(HS.auto)!==was){S.auto=Math.ceil(HS.auto);renderLobby();}}
 if(!SHOT)requestAnimationFrame(frame);
-window.__mg={DAWN,TS,renderer,LSRC,PTS,SET,scene,spawnPaper,LOCKERS,dropDoll,DOLLS,FP,addPrint,lkOverlay,RVD,HANDS,handsTick,CH,playOnce,grain,hemi,torch,addMark,S,hostTick,hostCatch,hostAb,bcast,clientRecv,spawnPuff,makeOni,BAKEABLE,OCC,M,HS,B,D,LC,ENT,NODES,COL,act,send,cam,findPath,BS,entFor,pcol};
+window.__mg={pace,PACE,quality:()=>({prK,postAA,postOff,post:usePost()}),DAWN,TS,renderer,LSRC,PTS,SET,scene,spawnPaper,LOCKERS,dropDoll,DOLLS,FP,addPrint,lkOverlay,RVD,HANDS,handsTick,CH,playOnce,grain,hemi,torch,addMark,S,hostTick,hostCatch,hostAb,bcast,clientRecv,spawnPuff,makeOni,BAKEABLE,OCC,M,HS,B,D,LC,ENT,NODES,COL,act,send,cam,findPath,BS,entFor,pcol};
 }
 </script>
 </body>
