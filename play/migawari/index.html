@@ -72,6 +72,7 @@ body.nopost #game::after{content:'';position:fixed;inset:0;pointer-events:none;b
 .sheet input[type=range]{width:100%;accent-color:var(--pen);height:30px}
 .sheet select{-webkit-appearance:none;appearance:none;min-height:46px;padding:6px 38px 6px 12px;border:1.5px solid var(--pen);border-radius:3px;background:rgba(255,255,255,.18) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' fill='none' stroke='%23141d18' stroke-width='2'%3E%3Cpath d='M1 1l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 13px center;color:var(--pen);font-weight:700;max-width:100%}
 .sheet select option{color:#111;background:#dfe6dc}
+.sheet a{color:var(--mark);font-weight:700;text-underline-offset:3px}
 .foot.pin{position:sticky;bottom:-20px;z-index:2;flex-wrap:nowrap;margin:12px -24px -20px -18px;padding:14px 24px 18px 18px;background:linear-gradient(rgba(176,188,173,0),#b0bcad 26%)}
 .foot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px}
 .err{color:var(--mark);min-height:1.5em;font-size:14px;font-weight:700}
@@ -1283,7 +1284,7 @@ const pcol=id=>S.players[id]?COLORS[S.players[id].ci%COLORS.length]:'#aaa';
 function onStart(m){S.modNow=m.mod||'';S.need=m.need|0;awake(true);if(m.chgMax)CFG.chgMax=clamp(m.chgMax|0,1,9);if(m.cast)CFG.cast=+m.cast||40;setTimeout(applyModFx,0);if(MODS[S.modNow])setTimeout(()=>{banner(TR('今夜の怪異：','Tonight: ')+modName(S.modNow),3.2);feed(TR(MODS[S.modNow][2],MODS[S.modNow][3]),'gold');},3400);S.phase='hide';S.oni=m.oni;S.players=m.players;S.tl=m.hide;S.ch=m.ch;S.items=m.items;doorOpen=false;staffDoor.visible=true;
  LC.inLk=null;LOCKERS.forEach(L=>{L.t=0;L.open=0;});for(const k in ENT)dropEnt(k);clearDolls();clearPrints();RVD.length=0;LC.rv=null;LC.caught=null;marks.forEach(m=>{scene.remove(m.sp);m.sp.material.dispose();});marks.length=0;LC.ctl=null;LC.myDec=[];LC.frz=0;LC.stun=0;LC.stam=1;LC.cd={1:0,2:0,3:0};LC.spec=null;LC.dashT=0;
  const p=m.pos[S.me];if(p){B.x=p.x;B.z=p.z;B.yaw=0;B.pitch=0;B.cr=0;B.fl=amOni()?0:1;}
- showLayer(null);hudOn();syncItems();buildButtons();applyNV();
+ showLayer(null);hudOn();syncItems();buildButtons();applyNV();PACE.ups=Math.min(PACE.ups,2);PACE.up=0;
  if(amOni()){$('#blind').classList.add('on');tip('o1',K('扉が開いたら狩りの始まり。近づいて左クリックで捕まえる。暗くても鬼にはよく見える','扉が開いたら狩りの始まり。近づいて「つかまえる」で捕まえる。暗くても鬼にはよく見える'),K('When the door opens, the hunt begins. Get close and left-click to catch. The Caller sees in the dark.','When the door opens, the hunt begins. Get close and tap Catch. The Caller sees in the dark.'));}
  else if(m.late){feed(TR('試合の途中です。終わるまで観戦して、次の試合から参加します','A match is on. Watch for now; you join the next one'),'cy');}
  else{banner(TR('0時の呼び出し。オヨビさんが点呼をとっている。隠れろ！','Midnight. The Caller is taking roll. Hide!'),3);tip('r1',K('オヨビさんが点呼をとっているうちに隠れよう。立ち止まって Q（または右クリック）を押すと、自分そっくりの身代わりが出る','オヨビさんが点呼をとっているうちに隠れよう。立ち止まって「身代わり」を押すと、自分そっくりの身代わりが出る'),K('Hide while the Caller counts. Stand still and press Q (or right-click) to make a stand-in that looks just like you.','Hide while the Caller counts. Stand still and tap Stand-in to make a look-alike.'));}
@@ -1514,6 +1515,8 @@ const CREDITS=[
 <h3>オンラインで遊ぶときの通信</h3>
 <p>参加者どうしをつなぐために、PeerJS の公開サーバーを使います。試合のあいだ、名前と動きの情報が参加者の間で送られます。接続の仕組み上、同じ部屋の人の機器にはIPアドレスが伝わることがあります。ひとりで遊ぶときと練習では、通信しません。</p>
 <p>名前・設定・戦績は、このブラウザの中だけに保存されます。</p>
+<h3>感想・不具合の報告</h3>
+<p><a href="https://pochitto-games.itch.io/midnight-roll-call" target="_blank" rel="noopener">itch.io のゲームページ</a>のコメント欄へお願いします。</p>
 <p class="small dim">版 {V}</p>`,
 `<p>Made by pochitto games</p>
 <table><tr><th>3D models</th><td>The Caller and students: generated with Tripo AI and adapted for the game<br>Desks, chairs, wall and floor textures: Poly Haven (CC0)</td></tr>
@@ -1524,6 +1527,8 @@ const CREDITS=[
 <h3>What online play sends</h3>
 <p>The public PeerJS server connects players to each other. During a match, names and movements are sent between players, and devices in the same room may learn each other's IP address. Solo play and practice send nothing.</p>
 <p>Your name, settings and record are stored only in this browser.</p>
+<h3>Feedback and bug reports</h3>
+<p>Leave a comment on the <a href="https://pochitto-games.itch.io/midnight-roll-call" target="_blank" rel="noopener">itch.io page</a>.</p>
 <p class="small dim">Version {V}</p>`];
 function applyLang(){document.documentElement.lang=lang;document.querySelectorAll('[data-t]').forEach(e=>{const [j,en]=e.dataset.t.split('|');e.textContent=TR(j,en);});
  $('#langBtn').textContent=innerWidth<=640||innerHeight<=520?(lang==='en'?'日本語':'EN'):(lang==='en'?'日本語':'English');$('#name').placeholder=TR('ここに書く','Write it here');
