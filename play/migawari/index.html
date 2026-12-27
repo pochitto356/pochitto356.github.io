@@ -2,14 +2,31 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>MIDNIGHT ROLL CALL｜0時の呼び出し</title>
-<meta name="description" content="深夜0時、校内放送があなたの名前を呼ぶ。紙の身代わり「形代」で鬼をだまし、朝まで隠れきる1〜8人の無料オンラインかくれんぼ。CPUとひとりでも遊べます。">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>MIDNIGHT ROLL CALL｜0時の呼び出し - 無料のオンラインかくれんぼホラー</title>
+<meta name="description" content="深夜0時、校内放送があなたの名前を呼ぶ。自分そっくりの身代わりを置いて白い面の鬼をだまし、朝6時まで隠れきる学校怪談のかくれんぼ。1〜8人のオンライン対戦、CPUとひとりでも。ブラウザで無料、PC・スマホ対応。">
+<link rel="canonical" href="https://pochitto356.github.io/play/migawari/">
+<meta property="og:site_name" content="pochitto games">
 <meta property="og:title" content="MIDNIGHT ROLL CALL｜0時の呼び出し">
-<meta property="og:description" content="深夜0時、校内放送があなたの名前を呼ぶ。身代わりを置いて、朝まで隠れきれ。学校怪談のオンラインかくれんぼ。無料・ブラウザで遊べる。">
+<meta property="og:description" content="深夜0時、校内放送があなたの名前を呼ぶ。身代わりを置いて、朝まで隠れきれ。1〜8人のオンラインかくれんぼホラー。ブラウザで無料。">
 <meta property="og:type" content="website">
+<meta property="og:url" content="https://pochitto356.github.io/play/migawari/">
+<meta property="og:locale" content="ja_JP">
+<meta property="og:locale:alternate" content="en_US">
 <meta property="og:image" content="https://pochitto356.github.io/play/migawari/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="夜の校舎の廊下に立つ、白い面に角の生えた鬼">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#05080f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ROLL CALL">
+<link rel="icon" href="a/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="a/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"MIDNIGHT ROLL CALL","alternateName":"0時の呼び出し","url":"https://pochitto356.github.io/play/migawari/","image":"https://pochitto356.github.io/play/migawari/og.jpg","description":"A free browser hide-and-seek horror game for 1 to 8 players, set in a Japanese school at midnight.","genre":["Horror","Hide-and-seek"],"playMode":["SinglePlayer","MultiPlayer"],"numberOfPlayers":{"@type":"QuantitativeValue","minValue":1,"maxValue":8},"gamePlatform":["Web browser","PC","Smartphone"],"applicationCategory":"Game","operatingSystem":"Any","inLanguage":["ja","en"],"offers":{"@type":"Offer","price":"0","priceCurrency":"JPY"},"author":{"@type":"Organization","name":"pochitto games"}}</script>
 <link rel="preload" href="fonts/zen-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/klee-600.woff2" as="font" type="font/woff2" crossorigin>
 <style>
@@ -19,7 +36,7 @@
 @font-face{font-family:"Zen Kaku Gothic New";font-weight:700;font-display:swap;src:url(fonts/zen-700.woff2) format("woff2")}
 /* night = the game, paper = the attendance roll every menu is written on (the dark strip is its cloth spine) */
 :root{color-scheme:dark;--night:#05080f;--ink:#e9edf5;--dim:#a3acbf;--red:#ff4a3d;--line:rgba(255,255,255,.16);--gold:#ffd36a;--cyan:#7fe3ff;
- --paper:#ccd5c9;--paper2:#a9b5a7;--pen:#141d18;--pencil:#44524a;--rule:#7f9d8b;--mark:#b3221a;--klee:"Klee One","Hiragino Mincho ProN","Yu Mincho",serif}
+ --paper:#ccd5c9;--paper2:#a9b5a7;--pen:#141d18;--pencil:#44524a;--rule:#7f9d8b;--mark:#b3221a;--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--klee:"Klee One","Hiragino Mincho ProN","Yu Mincho",serif}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;background:var(--night);color:var(--ink);font:16px/1.6 "Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
@@ -88,7 +105,7 @@ body.nopost #game::after{content:'';position:fixed;inset:0;pointer-events:none;b
 #ld{height:3px;background:rgba(20,29,24,.16);margin-top:-1px}#ld i{display:block;height:100%;width:0;background:var(--mark);transition:width .25s}
 
 /* ---------- topbar ---------- */
-.topbar{position:fixed;top:12px;right:12px;z-index:40;display:flex;gap:8px}
+.topbar{position:fixed;top:calc(12px + var(--st));right:calc(12px + var(--sr));z-index:40;display:flex;gap:8px}
 .chip{min-height:36px;border:1px solid var(--line);background:rgba(4,7,12,.62);border-radius:4px;padding:5px 12px;font-size:13px;color:var(--ink)}
 .chip svg{display:block}
 body.play #langBtn{display:none}
@@ -131,11 +148,11 @@ body.play #langBtn{display:none}
 /* ---------- in play ---------- */
 #hud{position:fixed;inset:0;pointer-events:none;z-index:10;display:none}
 #hud.on{display:block}
-#topC{position:fixed;top:10px;left:50%;transform:translateX(-50%);display:flex;gap:8px;align-items:center}
+#topC{position:fixed;top:calc(10px + var(--st));left:50%;transform:translateX(-50%);display:flex;gap:8px;align-items:center}
 .pill{display:inline-flex;gap:8px;align-items:center;background:rgba(4,7,12,.58);border:1px solid var(--line);border-radius:4px;padding:5px 12px;font-size:14px;white-space:nowrap}
 #timer{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
 #castPill.soon{border-color:var(--gold);color:var(--gold)}
-#left{position:fixed;top:10px;left:12px;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+#left{position:fixed;top:calc(10px + var(--st));left:calc(12px + var(--sl));display:flex;flex-direction:column;align-items:flex-start;gap:6px}
 #roleP.oni{border-color:var(--red);color:#ffc2bd}
 .pips{display:inline-flex;gap:4px}.pips i{width:12px;height:12px;border-radius:2px;background:rgba(255,255,255,.15)}.pips i.on{background:var(--cyan)}
 #stam{width:120px;height:6px;background:rgba(255,255,255,.15);overflow:hidden}#stam i{display:block;height:100%;background:#9cf0a8;width:100%}
@@ -150,7 +167,7 @@ body.play #langBtn{display:none}
 #tip{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);width:min(560px,calc(100vw - 32px));background:rgba(4,8,14,.88);border:1px solid rgba(127,227,255,.55);border-radius:4px;padding:10px 16px;font-size:15px;line-height:1.55;transition:opacity .35s}
 #tip.off{opacity:0}
 .touch #tip{bottom:auto;top:96px}
-#feed{position:fixed;right:12px;top:56px;display:flex;flex-direction:column;gap:6px;align-items:flex-end;max-width:min(380px,60vw)}
+#feed{position:fixed;right:calc(12px + var(--sr));top:calc(56px + var(--st));display:flex;flex-direction:column;gap:6px;align-items:flex-end;max-width:min(380px,60vw)}
 .fd{background:rgba(4,7,12,.7);border:1px solid var(--line);border-radius:4px;padding:5px 12px;font-size:14px;line-height:1.5;animation:fd 5s forwards}
 .fd.red{border-color:var(--red)}.fd.cy{border-color:var(--cyan)}.fd.gold{border-color:var(--gold)}
 @keyframes fd{0%{opacity:0;transform:translateY(-6px)}6%{opacity:1;transform:none}85%{opacity:1}100%{opacity:0}}
@@ -166,10 +183,10 @@ body.play #langBtn{display:none}
 #net{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:35;background:rgba(4,7,12,.88);border:1px solid var(--gold);border-radius:4px;padding:12px 20px;text-align:center;font-size:15px}
 .actB{position:fixed;left:50%;transform:translateX(-50%);z-index:11;pointer-events:auto;min-height:48px;padding:8px 18px;border:1px solid rgba(255,255,255,.4);border-radius:4px;background:rgba(4,7,12,.78);color:#fff;font-weight:700}
 /* touch */
-#joy{position:fixed;left:28px;bottom:max(36px,env(safe-area-inset-bottom));width:116px;height:116px;border-radius:50%;border:2px solid rgba(255,255,255,.25);background:rgba(255,255,255,.05);display:none;pointer-events:none}
+#joy{position:fixed;left:calc(28px + var(--sl));bottom:calc(36px + var(--sb));width:116px;height:116px;border-radius:50%;border:2px solid rgba(255,255,255,.25);background:rgba(255,255,255,.05);display:none;pointer-events:none}
 .touch #joy{display:block}
 #knob{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(255,255,255,.35)}
-#tb{position:fixed;right:12px;bottom:max(18px,env(safe-area-inset-bottom));display:none;grid-template-columns:repeat(3,64px);gap:10px;pointer-events:auto}
+#tb{position:fixed;right:calc(12px + var(--sr));bottom:calc(18px + var(--sb));display:none;grid-template-columns:repeat(3,64px);gap:10px;pointer-events:auto}
 .touch #tb{display:grid}
 .tbb{width:64px;height:64px;border-radius:50%;border:2px solid rgba(255,255,255,.32);background:rgba(4,7,12,.5);color:#fff;font-weight:700;font-size:12.5px;line-height:1.2;letter-spacing:-.03em;padding:0;white-space:pre}
 .tbb.on{border-color:var(--cyan);color:var(--cyan)}
@@ -186,28 +203,30 @@ body.specm #keys,body.specm #clickHint,body.specm #joy,body.specm #tb,body.specm
 
 /* ---------- small and narrow screens ---------- */
 @media (max-width:900px){#logo .lead{display:none}}
+@media (max-height:640px){#tip{bottom:76px}#clickHint{top:40%}}
 @media (max-width:760px){
  #title,#lobby,#end{align-items:flex-end;justify-content:center;padding:0}
- #title .sheet,#lobby .sheet,#end .sheet{width:100%;border-radius:4px 4px 0 0;max-height:66%;padding:16px 18px calc(12px + env(safe-area-inset-bottom)) 34px}
+ .sheet{padding:16px 18px calc(12px + var(--sb)) 34px}
+ #title .sheet,#lobby .sheet,#end .sheet{width:100%;border-radius:4px 4px 0 0;max-height:66%}
  #lobby .sheet,#end .sheet{max-height:82%}
- #logo{left:22px;top:54px;bottom:auto;max-width:none}
+ #logo{left:22px;top:calc(54px + var(--st));bottom:auto;max-width:none}
  #logo h1{font-size:clamp(42px,13.4vw,70px)}#logo .jp{font-size:20px;margin-top:.35em}
  .mi{padding:9px 10px 9px 12px}.mi b{font-size:18px}
  .meRow{padding:8px 0 6px}
  .layer.over{padding:52px 10px 12px}
- .stick,.foot.pin{margin-right:-18px}.foot.pin{bottom:calc(-12px - env(safe-area-inset-bottom));padding-right:18px}
+ .stick,.foot.pin{margin-right:-18px;margin-left:-12px;margin-bottom:calc(-12px - var(--sb));bottom:calc(-12px - var(--sb));padding:14px 18px calc(16px + var(--sb)) 12px}
 }
 @media (max-width:640px){
- .topbar{top:8px;right:8px;gap:6px}.topbar .chip{padding:5px 9px;font-size:12px}#gearBtn span{display:none}
- #topC{left:8px;transform:none;top:8px;gap:5px}#topC .pill{padding:4px 8px;font-size:12px}#timer{font-size:16px}
- #left{top:46px;left:8px;gap:4px}#left .pill{padding:4px 9px;font-size:12px}
- #feed{top:46px;right:8px;max-width:52vw}#feed>*{font-size:12px}
+ .topbar{top:calc(8px + var(--st));right:calc(8px + var(--sr));gap:6px}.topbar .chip{padding:5px 9px;font-size:12px}#gearBtn span{display:none}
+ #topC{left:calc(8px + var(--sl));transform:none;top:calc(8px + var(--st));gap:5px}#topC .pill{padding:4px 8px;font-size:12px}#timer{font-size:16px}
+ #left{top:calc(46px + var(--st));left:calc(8px + var(--sl));gap:4px}#left .pill{padding:4px 9px;font-size:12px}
+ #feed{top:calc(46px + var(--st));right:calc(8px + var(--sr));max-width:52vw}#feed>*{font-size:12px}
  .touch #tip{top:auto;bottom:212px;font-size:13px;padding:8px 12px}
  #tutP{top:auto;bottom:212px}#tutT{font-size:14px}#tutD{font-size:12.5px}
  .opt{grid-template-columns:1fr;gap:4px;padding-top:8px}
 }
 @media (max-height:520px) and (min-width:641px){
- .topbar{flex-direction:column;align-items:flex-end;top:8px;right:8px}#gearBtn span{display:none}body.play .topbar{flex-direction:row}
+ .topbar{flex-direction:column;align-items:flex-end;top:8px;right:calc(8px + var(--sr))}#gearBtn span{display:none}body.play .topbar{flex-direction:row}
  #banner{top:38%;font-size:22px}
  #title,#lobby,#end,.layer.over{padding:6px 10px}#title .sheet,#lobby .sheet,#end .sheet{width:min(440px,58vw);margin-right:52px}.sheet{padding-top:12px;padding-bottom:12px}.foot.pin{bottom:-12px;margin-bottom:-12px;padding:10px 24px 12px 18px}
  #logo{left:22px;bottom:22px;max-width:36vw}#logo h1{font-size:clamp(26px,5vw,46px)}#logo .lead{display:none}#logo .jp{font-size:16px}
@@ -286,7 +305,8 @@ body.specm #keys,body.specm #clickHint,body.specm #joy,body.specm #tb,body.specm
   <div class="opt"><span data-t="放送の声|PA voice">放送の声</span><div class="seg"><button class="btn" data-set="paVoice" data-v="1" data-t="読み上げる|On">読み上げる</button><button class="btn" data-set="paVoice" data-v="0" data-t="読み上げない|Off">読み上げない</button></div></div>
   <div class="opt"><span data-t="点滅とゆれ|Flicker, shake">点滅とゆれ</span><div class="seg"><button class="btn" data-set="calm" data-v="0" data-t="ふつう|Normal">ふつう</button><button class="btn" data-set="calm" data-v="1" data-t="ひかえめ|Reduced">ひかえめ</button></div></div>
   <div class="opt"><span data-t="配信モード|Streamer mode">配信モード</span><div><div class="seg"><button class="btn" data-set="stream" data-v="0" data-t="オフ|Off">オフ</button><button class="btn" data-set="stream" data-v="1" data-t="オン|On">オン</button></div><p class="small dim" style="padding-top:4px" data-t="部屋コードと、ほかの人の名前を画面に出しません。|Hides the room code and other players' names.">部屋コードと、ほかの人の名前を画面に出しません。</p></div></div>
-  <div class="foot"><button class="btn warn" id="quitBtn" hidden data-t="試合をやめる|Quit match">試合をやめる</button><button class="btn" id="tipReset" data-t="ヒントをもう一度出す|Show tips again">ヒントをもう一度出す</button><button class="btn main" id="resume" data-t="とじる|Close">とじる</button></div>
+  <div class="opt"><span data-t="ヒント|Tips">ヒント</span><div class="seg"><button class="btn" id="tipReset" data-t="もう一度出す|Show again">もう一度出す</button></div></div>
+  <div class="foot pin"><button class="btn warn" id="quitBtn" hidden data-t="試合をやめる|Quit match">試合をやめる</button><span></span><button class="btn main" id="resume" data-t="とじる|Close">とじる</button></div>
  </div>
 </div>
 
@@ -1494,7 +1514,7 @@ function applyLang(){document.documentElement.lang=lang;document.querySelectorAl
 const keys={};
 addEventListener('keydown',e=>{if(S.phase!=='hide'&&S.phase!=='hunt'||document.querySelector('.layer.over.on'))return;keys[e.code]=true;if(e.code==='Tab'||/^Arrow/.test(e.code))e.preventDefault();
  if(amOni()){if(e.code==='Digit1')act('ab1');if(e.code==='Digit2')act('ab2');if(e.code==='Digit3')act('ab3');return;}
- if(e.code==='Space'){e.preventDefault();act('jp');}if(e.code==='KeyF')act('fl');if(e.code==='KeyC'||e.code==='ControlLeft')act('cr');if(e.code==='KeyQ')act('dc');if(e.code==='Tab')act('sw');if(e.code==='KeyE')act(LC.inLk==null&&nearDoll()?'rv':LC.inLk!=null||nearLocker()?'lk':'sw');});
+ if(e.code==='Space'){e.preventDefault();act('jp');}if(e.code==='KeyF')act('fl');if(e.code==='KeyC')act('cr');if(e.code==='KeyQ')act('dc');if(e.code==='Tab')act('sw');if(e.code==='KeyE')act(LC.inLk==null&&nearDoll()?'rv':LC.inLk!=null||nearLocker()?'lk':'sw');});
 addEventListener('keyup',e=>{keys[e.code]=false;});addEventListener('blur',()=>{for(const k in keys)keys[k]=false;});
 function look(dx,dy){if(PAUSED)return;const c=cur(),k=.0032*SET.sens;c.yaw-=dx*k;c.pitch=clamp(c.pitch-dy*k,-1.2,1.2);}
 let drag=false,lx=0,ly=0,lockFail=false,locked=false;
